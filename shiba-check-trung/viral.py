@@ -640,7 +640,8 @@ def _dy_rows(ds: list[dict], cot_x: str) -> str:
         ngay_dang = datetime.fromtimestamp(v["time"]).strftime("%d/%m") if v["time"] else "?"
         bia = (f'<img src="{e(v["cover_url"])}" referrerpolicy="no-referrer" loading="lazy" alt="" '
                f'onerror="this.remove()">' if v.get("cover_url") else "")
-        q = ct.urllib.parse.quote(v.get("vi") or v["caption"][:40])
+        yt1 = "https://www.youtube.com/results?search_query=" + ct.urllib.parse.quote(v.get("kenh") or "")
+        yt2 = "https://www.youtube.com/results?search_query=" + ct.urllib.parse.quote(v["caption"] or "")
         rows.append(
             f'<article class="card" data-dur="{v["duration"]:.0f}" data-vel="{v["toc_do"]:.0f}" data-like="{v["likes"]}" '
             f'data-x="{xv}" data-share="{v["share_rate"]:.3f}" data-tuoi="{v["tuoi_gio"]:.0f}" data-yt="{yt_rank}">'
@@ -654,7 +655,8 @@ def _dy_rows(ds: list[dict], cot_x: str) -> str:
             f'<span class="pill">{ngay_dang} · {_gio_txt(v["tuoi_gio"])}</span>{moi}</div>{nguon}'
             f'<div class="yt {cls}">{tt}</div>'
             f'<div class="nut"><a class="btn" href="{v["url"]}" target="_blank">▶ Mở Douyin</a>'
-            f'<a class="btn phu" href="https://www.youtube.com/results?search_query={q}" target="_blank">🔍 Tìm trên YouTube</a></div>'
+            f'<a class="btn phu" href="{e(yt1)}" target="_blank" '
+            f'onclick="window.open(\'{e(yt2)}\',\'_blank\')">🔍 Tìm trên YouTube</a></div>'
             f'</div></article>')
     return "".join(rows)
 

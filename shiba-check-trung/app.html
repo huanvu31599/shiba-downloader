@@ -141,6 +141,7 @@ textarea{min-height:150px;font-family:ui-monospace,Menlo,monospace;font-size:14p
 .vel{background:var(--y);color:#0a0a0a;font-weight:800;border-radius:8px;padding:2px 9px;font-size:14px;white-space:nowrap}
 .pill{background:#262626;border-radius:8px;padding:2px 8px;font-size:13px;white-space:nowrap}
 .yt{margin-top:6px;font-weight:800;font-size:14px}.yt.ok{color:var(--ok)}.yt.warn{color:var(--y)}.yt.bad{color:var(--bad)}.yt.chua{color:var(--mute);font-weight:600}
+.popup{margin-top:8px;font-size:13px;color:var(--y);background:#2a2400;border-radius:8px;padding:6px 10px}
 .nut{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.nut .btn{flex:1 1 140px;min-height:44px;font-size:15px}
 @media(max-width:520px){.card{grid-template-columns:84px minmax(0,1fr);gap:10px;padding:12px}.bia{height:112px}}
 .tom{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:baseline}
@@ -184,7 +185,8 @@ const chips=mp=>mp<=3?[[0,1e9,"Tất cả"],[0,30,"< 30 giây"],[30,60,"30 giây
 const card=v=>{const n=v.yt,cls=n==null?"chua":n===0?"ok":n<=2?"warn":"bad";
   let yt=n==null?"Chưa check YouTube":n===0?"🟢 Chưa thấy trên YouTube VN":n<=2?`🟡 ${n} bản trên YouTube`:`🔴 ${n} bản — đã bão hoà`;
   if(v.yt_top)yt+=` · <a href="${esc(v.yt_top.url)}" target="_blank">${esc((v.yt_top.channel||"").slice(0,24))}</a> ${so(v.yt_top.views)} view`;
-  const q=encodeURIComponent(v.vi||(v.caption||"").slice(0,40));
+  const yt1="https://www.youtube.com/results?search_query="+encodeURIComponent(v.kenh||"");
+  const yt2="https://www.youtube.com/results?search_query="+encodeURIComponent(v.caption||"");
   const img=v.cover_url?`<img src="/anh?u=${encodeURIComponent(v.cover_url)}" loading="lazy" alt="" onerror="this.remove()">`:"";
   return `<article class="card"><div class="bia">${img}<span class="dur">${dur(v.duration)}</span></div><div>
   <div class="kenh">${esc(v.kenh)}${v.followers?" · "+so(v.followers)+" fan":""}${v.the_loai?` <span class="loai">${esc(v.the_loai)}</span>`:""}${v.ai?` <span class="loai" style="color:#ff5c5c;border-color:#5c1f1f;background:#2a0f0f" title="${esc(v.ai)}">AI</span>`:""}</div>
@@ -196,7 +198,9 @@ const card=v=>{const n=v.yt,cls=n==null?"chua":n===0?"ok":n<=2?"warn":"bad";
   ${v.nguon&&v.nguon.length?`<small>🔎 ${esc(v.nguon.slice(0,3).join(" · "))}</small>`:""}
   <div class="yt ${cls}">${yt}</div>
   <div class="nut"><a class="btn" href="${esc(v.url)}" target="_blank">▶ Mở Douyin</a>
-  <a class="btn phu" href="https://www.youtube.com/results?search_query=${q}" target="_blank">🔍 Tìm trên YouTube</a></div></div></article>`};
+  <a class="btn phu" href="${esc(yt1)}" target="_blank" data-yt2="${esc(yt2)}">🔍 Tìm trên YouTube</a></div>
+  <div class="popup" hidden>Trình duyệt chặn mở tab thứ 2. Bấm biểu tượng chặn popup trên thanh địa chỉ → chọn "Luôn cho phép".
+  Tạm thời: <a href="${esc(yt2)}" target="_blank">tìm caption</a></div></div></article>`};
 
 function veDouyin(){
   const box=$("#kq-douyin");
@@ -225,6 +229,9 @@ function veDouyin(){
   <div class="box"><h2>Kênh lạ nên theo dõi thêm</h2>${(DY.goi_y||[]).map(k=>`<div class="kw"><div><b>${esc(k.ten)}</b>${k.the_loai?` <span class="loai">${esc(k.the_loai)}</span>`:""}<br><small>${so(k.fan)} fan · ${k.so} video nóng · nhanh nhất ${so(k.toc_do)} tim/giờ</small></div><a class="btn phu" href="${esc(k.url)}" target="_blank">Mở kênh</a></div>`).join("")||'<small>Chưa có</small>'}</div>`;
   const y=scrollY; requestAnimationFrame(()=>scrollTo(0,y));
 }
+document.addEventListener("click",e=>{const a=e.target.closest("a[data-yt2]");if(!a)return;
+  const w=window.open(a.dataset.yt2,"_blank");
+  if(!w){const p=a.closest(".card").querySelector(".popup");if(p)p.hidden=false}});
 $("#kq-douyin").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;
   if(b.dataset.k){if(b.dataset.k===st.k)st.tang=!st.tang;else{st.k=b.dataset.k;st.tang=!!TANG[st.k]}}
   if(b.dataset.loc!=null)st.loc=+b.dataset.loc;
