@@ -1,0 +1,75 @@
+--- /tmp/index_goc.html	2026-12-11 03:25:21.625850833 +0700
++++ web/index.html	2026-12-11 03:25:21.642126731 +0700
+@@ -157,6 +157,7 @@
+       <button data-go="video" class="on"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Tải video</button>
+       <button data-go="channel"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M9 4v6"/></svg>Tải cả kênh</button>
+       <button data-go="follow"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4"/></svg>Theo dõi kênh<span class="badge hidden" id="newBadge">0</span></button>
++      <button data-go="viral" id="viralMenu" class="hidden"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z"/></svg>Tìm viral</button>
+       <button data-go="settings"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Cài đặt</button>
+     </div>
+     <div class="statusbox">
+@@ -248,6 +249,24 @@
+       <details style="margin-top:16px"><summary>Chi tiết lần quét gần nhất</summary><pre class="log" id="scanLog"></pre></details>
+     </section>
+ 
++    <!-- TÌM VIRAL (chỉ máy chủ app: cần thư mục ~/DouyinDownloader/shiba-check-trung) -->
++    <section data-view="viral" class="hidden">
++      <div class="head"><div><h1>Tìm viral</h1><p>Tìm video Douyin đang nổ (≤ 3 phút, 30 ngày, ≥ 1.000 tim, bỏ video AI, bỏ kênh đã check). Xong tự mở báo cáo.</p></div></div>
++      <div class="card" style="margin-top:24px">
++        <label class="lbl" for="viralTu">Chủ đề (tiếng Việt hoặc tiếng Trung, cách nhau bằng dấu phẩy)</label>
++        <textarea id="viralTu" rows="3" placeholder="Ví dụ: mèo con, em bé nấu ăn, lớp học hài, 萌娃&#10;Bỏ trống = tự tìm mọi chủ đề hợp ngách + top thịnh hành Douyin"></textarea>
++        <div class="foot">
++          <div class="small muted" id="viralInfo"></div>
++          <div class="row" style="gap:10px;flex-wrap:wrap">
++            <button class="btn hidden" id="viralStop">Dừng</button>
++            <button class="btn primary" id="viralBtn"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z"/></svg><span id="viralLabel">Tìm video viral</span></button>
++          </div>
++        </div>
++      </div>
++      <div class="row" style="margin-top:16px;gap:12px;flex-wrap:wrap"><a class="btn hidden" id="viralOpen" href="/viral/bao_cao" target="_blank" rel="noopener">Mở báo cáo gần nhất</a><span class="small muted" id="viralBcLuc"></span></div>
++      <details style="margin-top:16px" id="viralLogBox"><summary>Tiến trình</summary><pre class="log" id="viralLog"></pre></details>
++    </section>
++
+     <!-- CÀI ĐẶT -->
+     <section data-view="settings" class="hidden">
+       <div class="head"><div><h1>Cài đặt</h1></div></div>
+@@ -736,5 +755,39 @@
+ if (["video","channel","follow","settings"].includes(location.hash.slice(1))) go(location.hash.slice(1));
+ poll();
+ </script>
++<script>
++// ---- Tìm viral (chỉ hiện khi máy có công cụ shiba-check-trung) ----
++(function () {
++  const btn = $("#viralBtn"), lab = $("#viralLabel"), stop = $("#viralStop");
++  try { $("#viralTu").value = localStorage.getItem("shiba_viral_tu") || ""; } catch (e) {}
++  $("#viralTu").addEventListener("input", e => { try { localStorage.setItem("shiba_viral_tu", e.target.value); } catch (x) {} });
++  let dangChay = false;
++  function veViral() {
++    const v = S && S.viral;
++    $("#viralMenu").classList.toggle("hidden", !(v && v.co));
++    if (!v || !v.co) return;
++    if (v.dang_chay) {
++      const g = v.giay; lab.textContent = `Đang tìm… ${Math.floor(g / 60)}:${String(g % 60).padStart(2, "0")}`;
++      btn.disabled = true; stop.classList.remove("hidden"); $("#viralLogBox").open = true;
++    } else { lab.textContent = "Tìm video viral"; btn.disabled = false; stop.classList.add("hidden"); }
++    if (!v.dang_chay && v.ma_thoat != null && v.ma_thoat !== 0 && dangChay) toast("Tìm viral bị dừng hoặc lỗi — xem Tiến trình", 5000);
++    if (!v.dang_chay && v.ma_thoat === 0 && dangChay) toast("Xong! Báo cáo đã mở trên trình duyệt", 4000);
++    dangChay = v.dang_chay;
++    const log = $("#viralLog"), cuoi = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
++    log.textContent = (v.log || []).join("\n"); if (cuoi) log.scrollTop = log.scrollHeight;
++    $("#viralOpen").classList.toggle("hidden", !v.co_bao_cao);
++    $("#viralBcLuc").textContent = v.co_bao_cao ? "Báo cáo lúc " + v.bao_cao_luc : "";
++    $("#viralInfo").textContent = v.so_da_check ? `Đang ẩn ${v.so_da_check} kênh đã check` : "";
++  }
++  btn.onclick = async () => {
++    btn.disabled = true;
++    const r = await call("/api/viral_chay", {tu_khoa: $("#viralTu").value});
++    if (!r.ok) { toast(r.message || "Không chạy được"); btn.disabled = false; return; }
++    dangChay = true; poll._kick && poll._kick();
++  };
++  stop.onclick = () => call("/api/viral_dung");
++  setInterval(veViral, 1000);
++})();
++</script>
+ </body>
+ </html>

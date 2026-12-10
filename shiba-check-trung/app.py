@@ -28,7 +28,7 @@ TOOL = Path(__file__).resolve().parent
 OUT = TOOL / "ket_qua"
 ANH = TOOL / "cache" / "anh"
 LOG = TOOL / "cache" / "app_log.txt"
-PORT = int(os.environ.get("SHIBA_PORT", "8765"))
+PORT = int(os.environ.get("SHIBA_PORT", "8767"))   # 8765 = ShibaSub, 8766 = Shiba Downloader
 HOST_ANH = ("douyinpic.com", "douyincdn.com", "byteimg.com", "bytecdn.cn", "douyinstatic.com", "ytimg.com")
 UA = ct.UA
 

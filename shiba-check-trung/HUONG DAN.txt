@@ -1,4 +1,15 @@
 ════════════════════════════════════════════════════════
+DÙNG TRONG SHIBA DOWNLOADER (cách chính)
+  Mở Shiba Downloader → mục "Tìm viral" ở menu trái (chỉ hiện trên máy có thư mục này).
+  Gõ chủ đề (nhiều chủ đề cách nhau dấu phẩy; tiếng Việt hoặc Trung) hoặc BỎ TRỐNG để tự tìm theo ngách
+  + top thịnh hành → bấm "Tìm video viral" → xong tự mở báo cáo trên trình duyệt.
+  Trong báo cáo: 🔍 Kênh trên YouTube = mở 2 tab (tên kênh + caption gốc) và ĐÁNH DẤU kênh đã check
+  → lần tìm sau kênh đó bị ẩn (bấm "Bỏ đánh dấu" nếu nhầm). ⬇ Tải về = đưa vào hàng tải của app.
+  ➕ Theo dõi = thêm kênh vào danh sách theo dõi. Ngách: sửa ngach.txt.
+  Danh sách kênh đã check: kenh_da_check.json.
+════════════════════════════════════════════════════════
+
+════════════════════════════════════════════════════════
 CÁCH DÙNG NHANH: bấm đúp "SHIBA VIRAL.command"
   → mở trang http://127.0.0.1:8765 trên trình duyệt (chạy ngay trên Mac, không lên mạng).
   • Tab Douyin: chỉnh bộ lọc → ▶ Chạy tìm Douyin → xem tiến trình ngay trên trang → kết quả tự hiện.

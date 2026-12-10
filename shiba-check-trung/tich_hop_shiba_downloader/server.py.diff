@@ -1,0 +1,51 @@
+--- /tmp/server_goc.py	2026-12-11 03:25:03.406482111 +0700
++++ server.py	2026-12-11 03:25:03.432953605 +0700
+@@ -16,6 +16,7 @@
+ import bao_loi
+ import cap_nhat
+ import kich_hoat
++import viral_tich_hop as viral
+ from common import APP_NAME, BUILD, IS_MAC, IS_WIN, PORT, VERSION, resource
+ from downloader import (cancel_current, check_login, choose_folder, download_batch, download_channel, download_root,
+                         extract_link, extract_links, login_browser)
+@@ -369,6 +370,7 @@
+                    "show_browser": bool(cfg.get("show_browser")), "scan_times": scan_times(),
+                    "theme": cfg.get("theme", "auto")},
+         "license": kich_hoat.status(),
++        "viral": viral.trang_thai(),
+         "update": dict(cap_nhat._cache["info"] or {"has_update": False, "current": VERSION},
+                        install=cap_nhat.INSTALL),
+     }
+@@ -606,6 +608,13 @@
+         cap_nhat.start_install()
+         return {"ok": True}
+ 
++    if path == "/api/viral_chay":
++        return viral.chay(str(body.get("tu_khoa") or ""), PORT)
++    if path == "/api/viral_dung":
++        return viral.dung()
++    if path == "/api/viral_da_check":
++        return viral.da_check(body)
++
+     if path == "/api/quit":
+         threading.Thread(target=lambda: (time.sleep(0.5), os._exit(0)), daemon=True).start()
+         return {"ok": True}
+@@ -642,6 +651,18 @@
+             return self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
+         if path in ("/logo.png", "/favicon.png"):
+             return self._send(200, resource("web" + path).read_bytes(), "image/png")
++        if path == "/viral/bao_cao":
++            html = viral.bao_cao(TOKEN)
++            return self._send(200, html, "text/html; charset=utf-8") if html else self._send(404, "Chưa có báo cáo".encode(), "text/plain; charset=utf-8")
++        if path == "/viral/anh":
++            from urllib.parse import parse_qs
++            try:
++                from common import ssl_context
++                ctx = ssl_context()
++            except Exception:
++                ctx = None
++            r = viral.anh((parse_qs(urlparse(self.path).query).get("u") or [""])[0], ctx)
++            return self._send(200, r[0], r[1]) if r else self._send(404, b"", "text/plain")
+         if path == "/api/state":
+             if not self._authed():
+                 return self._json({"ok": False}, 403)

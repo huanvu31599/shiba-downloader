@@ -1,5 +1,5 @@
 #!/bin/bash
-# Bấm đúp: mở trang điều khiển Shiba Viral trên trình duyệt (http://127.0.0.1:8765).
+# Bấm đúp: mở trang điều khiển Shiba Viral trên trình duyệt (http://127.0.0.1:8767).
 # Để nguyên cửa sổ Terminal này trong lúc dùng. Đóng cửa sổ = tắt.
 cd "$(dirname "$0")"
 if [ ! -x .venv/bin/python ]; then
@@ -8,7 +8,7 @@ if [ ! -x .venv/bin/python ]; then
 fi
 .venv/bin/pip install -q -r requirements.txt -U yt-dlp >/dev/null 2>&1
 # đã có trang đang chạy thì chỉ mở lại trình duyệt
-if curl -s -o /dev/null http://127.0.0.1:8765/api/trangthai; then
-  open http://127.0.0.1:8765; exit 0
+if curl -s -o /dev/null http://127.0.0.1:8767/api/trangthai; then
+  open http://127.0.0.1:8767; exit 0
 fi
 .venv/bin/python app.py
