@@ -31,38 +31,34 @@ LỖI HAY GẶP
 
 
 ════════════════════════════════════════════════════════
-SHIBA VIRAL — tìm video viral Douyin + YouTube VN + từ khoá đang lên
+TÌM VIDEO VIRAL — 2 tool riêng
 
-CHẠY
-  Bấm đúp "TIM VIRAL.command". Tự quét rồi mở báo cáo viral_....html:
-    🎯 Cơ hội       : video Douyin nóng mà YouTube VN chưa ai reup → làm ngay
-    🔎 Khám phá     : video LẠ tool tự tìm trên Douyin (theo từ khoá + bảng hot search), không cần danh sách kênh
-                      + gợi ý kênh lạ nên theo dõi thêm
-    YouTube VN      : video vượt trội / tăng nhanh của kênh mồi + kênh đối thủ
-    Từ khoá đang lên: cụm từ hay xuất hiện ở video hot tuần này
-  Terminal:  .venv/bin/python viral.py [khampha|youtube] --ngay 30 --check-top 8
-             --so-tu-khoa 10 --so-hot 5 --so-moi-tu 40
+1) TIM DOUYIN.command — tự tìm video đang nổ trên Douyin (không cần danh sách kênh)
+   Nguồn:  • Top thịnh hành Douyin (bảng hot search 抖音热榜): 10 chủ đề hot nhất, mở từng chủ đề lấy video
+           • Từ khoá của bạn trong tu_khoa_douyin.txt (Trung hoặc Việt, tiếng Việt tự dịch sang Trung)
+           • Từ khoá YouTube VN đang lên (từ lần chạy TIM YOUTUBE gần nhất)
+   Lọc:    ≤ 3 phút · đăng trong 30 ngày · ≥ 1.000 tim
+   Xếp:    theo tốc độ (tim/giờ) — hoặc theo tổng tim: thêm --xep tim
+   Sau đó check YouTube VN (chỉ bằng chữ) cho 8 video đầu bảng → mục 🎯 Cơ hội = nóng + chưa ai reup.
+   Báo cáo: bấm tiêu đề cột để sắp xếp (Thời lượng, Tim/giờ, Tim, Like/fan, Share, Đăng, YouTube);
+            nút lọc < 30 giây / 30 giây–1 phút / 1–2 phút / 2–3 phút.
+   Đổi quy tắc (Terminal):
+     .venv/bin/python douyin.py --max-phut 3 --ngay 30 --min-tim 1000 --xep tocdo
+                                --so-tu-khoa 10 --so-hot 10 --so-moi-tu 60 --check-top 8 [--khong-check] [--hien-chrome]
 
-SẮP XẾP / LỌC (bảng Khám phá)
-  Bấm tiêu đề cột để sắp xếp: Thời lượng · Like/giờ (velocity) · Like · Like/fan · Share · Đăng · YouTube VN.
-  Bấm lại để đảo chiều. Nút "< 1 phút / 1–3 phút / 3–10 phút / > 10 phút" để lọc theo thời lượng.
-  Mặc định xếp theo Like/giờ cao nhất.
-  Like/fan cao = kênh nhỏ mà video vẫn nổ → nội dung tự viral (đáng làm nhất).
+2) TIM YOUTUBE.command — theo dõi kênh YouTube VN
+   Nguồn: kenh_moi.txt + kênh đối thủ mà Check trùng / Tìm Douyin tự tìm ra.
+   Ra: video vượt trội (x = gấp bao nhiêu lần mức view bình thường của kênh), video tăng nhanh,
+       từ khoá đang lên (TIM DOUYIN tự dùng lại).
+   Nên có YouTube Data API key: console.cloud.google.com → bật "YouTube Data API v3" → Credentials
+   → API key → dán vào youtube_key.txt. Không có key vẫn chạy bằng yt-dlp (không có ngày đăng chính xác).
 
-CÁCH ĐỌC
-  Douyin: ⚡ like/giờ = tốc độ · like/fan cao = kênh nhỏ mà vẫn nổ · ↗ share/like, ★ lưu/like cao = lan truyền mạnh.
-  YouTube: x15 = video được gấp 15 lần mức view bình thường của chính kênh đó. 🔥 từ x3, 🔥🔥 từ x10.
-  "gần đây +N/giờ" = tốc độ tăng từ lần quét trước → chạy càng đều (vd 2 lần/ngày) số càng chuẩn.
+TIM VIRAL.command = chạy TIM YOUTUBE rồi TIM DOUYIN liền nhau.
 
-CHUẨN BỊ
-  - Từ khoá khám phá: ghi vào tu_khoa_douyin.txt (Trung hoặc Việt). Không ghi gì thì tool vẫn dùng
-    bảng hot search Douyin + từ khoá YouTube VN đang lên.
-  - Kênh YouTube VN: ghi vào kenh_moi.txt. Kênh đối thủ do Check trùng tìm ra được tự thêm.
-  - (Nên có) YouTube Data API key: tạo ở console.cloud.google.com → bật "YouTube Data API v3"
-    → Credentials → API key → dán vào file youtube_key.txt.
-    Không có key vẫn chạy bằng yt-dlp nhưng không biết ngày đăng chính xác.
-  - Video Douyin đã check trùng sẽ không check lại trong 3 ngày (đỡ tốn thời gian).
-  - Không còn quét các kênh đang theo dõi; kênh trong Shiba Downloader chỉ dùng để không gợi ý trùng.
+TÀI NGUYÊN (ước tính mỗi lần chạy TIM DOUYIN mặc định)
+  ~6-9 phút · mạng ~150-300 MB (trang Douyin nặng) · Chrome ~0,5-1 GB RAM · 2 lần gọi Gemini · không tốn quota YouTube.
+  Muốn nhẹ hơn: --so-hot 5 --so-tu-khoa 5.
 
 FILE
-  viral.db  lịch sử số liệu từng lần quét (để tính tốc độ tăng)
+  ket_qua/douyin_*.html, ket_qua/youtube_*.html  báo cáo
+  viral.db  lịch sử số liệu (để tính tốc độ tăng giữa các lần chạy)

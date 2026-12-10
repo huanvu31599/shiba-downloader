@@ -1,16 +1,5 @@
-"""Shiba Viral — tự tìm video viral trên Douyin (không cần danh sách kênh) + YouTube Việt Nam + từ khoá đang lên.
-
-Chạy:  python3 viral.py              → chạy hết: YouTube VN + từ khoá → Khám phá Douyin → check trùng
-       python3 viral.py khampha      → chỉ tự tìm video lạ trên Douyin (từ khoá + hot search)
-       python3 viral.py youtube      → chỉ quét YouTube VN + từ khoá
-Tuỳ chọn: --check-top 8  --ngay 30  --so-tu-khoa 10  --so-hot 5  --so-moi-tu 40  --khong-check  --hien-chrome
-
-Nguồn:
-  Douyin  : tìm theo tu_khoa_douyin.txt + từ khoá YouTube VN đang lên (dịch sang Trung) + hot search Douyin
-  YouTube : kenh_moi.txt + kênh đối thủ mà Check trùng đã tìm ra (tự thêm)
-
-Chấm điểm: Like/giờ (velocity) · Like/fan · Share/like · Lưu/like.
-Check trùng YouTube: chỉ so bằng chữ (tiêu đề giống caption hoặc câu dịch).
+"""Phần dùng chung cho douyin.py (tìm video Douyin) và youtube.py (YouTube VN + từ khoá).
+Không chạy trực tiếp file này: bấm TIM DOUYIN.command hoặc TIM YOUTUBE.command.
 """
 from __future__ import annotations
 
@@ -188,7 +177,8 @@ def _tim_hot(obj, out: list) -> None:
             _tim_hot(v, out)
 
 
-def quet_kham_pha(tu_khoas: list[str], so_hot: int, so_moi_tu: int, hien_chrome: bool) -> list[dict]:
+def quet_kham_pha(tu_khoas: list[str], so_hot: int, so_moi_tu: int, hien_chrome: bool,
+                  hot_ra: list | None = None) -> list[dict]:
     """Tìm video trên Douyin theo từ khoá + chủ đề hot search. Trả về video của MỌI kênh (kể cả kênh lạ)."""
     bw = ct.nap_shiba()
     from playwright.sync_api import sync_playwright
@@ -219,10 +209,10 @@ def quet_kham_pha(tu_khoas: list[str], so_hot: int, so_moi_tu: int, hien_chrome:
                         page.on("response", on_response)
                         bw.open_url(page, url)
                         cuon = 0
-                        for j in range(50):
+                        for j in range(70):
                             if len(raw) >= can or (bat_hot is not None and bat_hot):
                                 break
-                            if j % 6 == 5 and cuon < 4:
+                            if j % 6 == 5 and cuon < 8:
                                 cuon += 1
                                 try:
                                     page.evaluate("window.scrollBy(0, 4000)")
@@ -245,6 +235,8 @@ def quet_kham_pha(tu_khoas: list[str], so_hot: int, so_moi_tu: int, hien_chrome:
                     hot = sorted({h["word"]: h for h in hot}.values(), key=lambda h: -h["hot"])[:so_hot]
                     if hot:
                         log("    " + " · ".join(h["word"] for h in hot))
+                        if hot_ra is not None:
+                            hot_ra += [h["word"] for h in hot]
                     else:
                         log("    ! không đọc được bảng hot (bỏ qua)")
                     viec += [(h["word"], "hot search") for h in hot]
@@ -567,17 +559,23 @@ def _dur(s: float) -> str:
     return f"{s // 60}:{s % 60:02d}"
 
 
-def _bang_dy(id_: str, ds: list[dict], cot_x: str, ten_x: str) -> str:
+CHIP_MAC_DINH = [(0, 99999, "Tất cả"), (0, 60, "< 1 phút"), (60, 180, "1–3 phút"), (180, 600, "3–10 phút"), (600, 99999, "> 10 phút")]
+
+
+def _bang_dy(id_: str, ds: list[dict], cot_x: str, ten_x: str, sx: str = "vel", chips=None) -> str:
+    """Bảng video Douyin: bấm tiêu đề cột để sắp xếp, nút để lọc thời lượng. sx = cột xếp mặc định."""
     if not ds:
-        return "<p>Chưa có dữ liệu.</p>"
-    return (f'<div class="loc" data-bang="{id_}">Thời lượng: <button data-min="0" data-max="99999" class="on">Tất cả</button>'
-            f'<button data-min="0" data-max="60">&lt; 1 phút</button><button data-min="60" data-max="180">1–3 phút</button>'
-            f'<button data-min="180" data-max="600">3–10 phút</button><button data-min="600" data-max="99999">&gt; 10 phút</button>'
-            f' <small class="dem"></small></div>'
-            f'<table class="sx" id="{id_}"><thead><tr><th></th><th>Video</th>'
-            f'<th data-k="dur">Thời lượng</th><th data-k="vel" class="dang">Like/giờ ▼</th><th data-k="like">Like</th>'
-            f'<th data-k="x">{ten_x}</th><th data-k="share">Share</th><th data-k="tuoi" data-tang="1">Đăng</th>'
-            f'<th data-k="yt" data-tang="1">YouTube VN</th></tr></thead><tbody>{_dy_rows(ds, cot_x)}</tbody></table>')
+        return "<p>Chưa có video nào qua bộ lọc.</p>"
+    chips = chips or CHIP_MAC_DINH
+    nut = "".join(f'<button data-min="{a}" data-max="{b}"{" class=on" if i == 0 else ""}>{ct.html.escape(t)}</button>'
+                  for i, (a, b, t) in enumerate(chips))
+    cot = [("dur", "Thời lượng", ""), ("vel", "Like/giờ", ""), ("like", "Tim", ""), ("x", ten_x, ""),
+           ("share", "Share", ""), ("tuoi", "Đăng", "1"), ("yt", "YouTube VN", "1")]
+    th = "".join(f'<th data-k="{k}"{f" data-tang={t}" if t else ""}{" class=dang" if k == sx else ""}>'
+                 f'{ct.html.escape(n)}{" ▼" if k == sx else ""}</th>' for k, n, t in cot)
+    return (f'<div class="loc" data-bang="{id_}">Thời lượng: {nut} <small class="dem"></small></div>'
+            f'<table class="sx" id="{id_}" data-sx="{sx}"><thead><tr><th></th><th>Video</th>{th}</tr></thead>'
+            f'<tbody>{_dy_rows(ds, cot_x)}</tbody></table>')
 
 
 JS = """<script>
@@ -589,7 +587,7 @@ document.querySelectorAll('table.sx').forEach(t=>{
     th.classList.add('dang'); th._tang=tang; th.textContent+=tang?' ▲':' ▼';
     [...tb.rows].sort((a,b)=>(parseFloat(a.dataset[k])-parseFloat(b.dataset[k]))*(tang?1:-1)).forEach(r=>tb.appendChild(r));
   });
-  [...tb.rows].sort((a,b)=>b.dataset.vel-a.dataset.vel).forEach(r=>tb.appendChild(r));
+  const k0=t.dataset.sx||'vel';[...tb.rows].sort((a,b)=>b.dataset[k0]-a.dataset[k0]).forEach(r=>tb.appendChild(r));
 });
 document.querySelectorAll('.loc').forEach(box=>{
   const t=document.getElementById(box.dataset.bang), dem=box.querySelector('.dem');
@@ -600,128 +598,19 @@ document.querySelectorAll('.loc').forEach(box=>{
 </script>"""
 
 
-def bao_cao(yt: list[dict], kw: list[dict], ngay: int,
-            kp: list[dict] | None = None, goi_y: list[dict] | None = None) -> Path:
-    e = ct.html.escape
-    kp = kp or []
-    kp = sorted([v for v in kp if v["tuoi_gio"] <= ngay * 24], key=lambda v: -v["toc_do"])[:150]
-
-    co_hoi = [v for v in kp if "matches" in v and not v["matches"]]
-    co_hoi.sort(key=lambda v: -v["toc_do"])
-    ch_html = "".join(
-        f'<li><b>{e(v["kenh"])}</b> — <a href="{v["url"]}" target="_blank">{e(v["caption"][:80] or v["id"])}</a>'
-        f' <small>· {_dur(v["duration"])} · {ct._so(v["toc_do"])} like/giờ · {ct._so(v["likes"])} like</small></li>'
-        for v in co_hoi) or "<li>Chưa có (cần video nóng đã check và chưa ai reup)</li>"
-
-    gy_html = "".join(
-        f'<li><a href="{e(k["url"])}" target="_blank"><b>{e(k["ten"])}</b></a> <small>· {ct._so(k["fan"])} fan · '
-        f'{k["so"]} video nóng · nhanh nhất {ct._so(k["toc_do"])} like/giờ</small></li>' for k in (goi_y or [])
-    ) or "<li>Chưa có</li>"
-
-    # ── YouTube
-    def yt_rows(ds):
-        out = []
-        for v in ds:
-            url = f"https://www.youtube.com/{'shorts/' if v['is_short'] else 'watch?v='}{v['id']}"
-            moi = f' · gần đây +{ct._so(v["toc_do_moi"])}/giờ' if v.get("toc_do_moi") else ""
-            tuoi = _gio_txt(v["tuoi_gio"]) + (" trước" if v["co_ngay_dang"] else " (từ lần quét đầu)")
-            out.append(
-                f'<tr><td><a href="{url}" target="_blank"><img src="https://i.ytimg.com/vi/{v["id"]}/mqdefault.jpg"></a></td>'
-                f'<td><b>{e(v["channel"])}</b><br><a href="{url}" target="_blank">{e(v["title"][:110])}</a></td>'
-                f'<td class="x">{_lua(v["x"])} x{v["x"]}</td><td><small>{ct._so(v["views"])} view · trung vị kênh {ct._so(v["median"])}<br>'
-                f'{tuoi} · {ct._so(v["toc_do"])} view/giờ{moi} · {_dur(v["duration"])}</small></td></tr>')
-        return "".join(out)
-    yt_moi = [v for v in yt if v["tuoi_gio"] <= ngay * 24]
-    yt_top = sorted([v for v in yt_moi if v["x"] >= 2], key=lambda v: -v["x"])[:40]
-    yt_nhanh = sorted(yt_moi, key=lambda v: -(v.get("toc_do_moi") or v["toc_do"]))[:20]
-    yt_html = (f'<h3>Vượt trội nhất ({ngay} ngày)</h3><table>{yt_rows(yt_top)}</table>'
-               f'<h3>Tăng nhanh nhất</h3><table>{yt_rows(yt_nhanh)}</table>') if yt else \
-        "<p>Chưa có dữ liệu YouTube (thêm kênh vào kenh_moi.txt).</p>"
-
-    kw_html = "".join(
-        f'<tr><td><b>{e(k["tu"])}</b></td><td>{k["so_hot"]} video hot / {k["so_tong"]} video</td><td><small>'
-        + "<br>".join(f'<a href="https://www.youtube.com/watch?v={x["id"]}" target="_blank">{e(x["title"][:80])}</a> ({ct._so(x["views"])})'
-                      for x in k["vi_du"]) + "</small></td></tr>" for k in kw) or "<tr><td>Chưa đủ dữ liệu (cần quét YouTube vài lần)</td></tr>"
-
-    page = f"""<!doctype html><meta charset="utf-8"><title>Shiba Viral {datetime.now():%d/%m}</title>
-<style>body{{font-family:-apple-system,sans-serif;margin:24px;background:#111;color:#eee}}a{{color:#8cf}}
-table{{border-collapse:collapse;width:100%}}td,th{{border-bottom:1px solid #333;padding:7px;vertical-align:top;text-align:left}}
-td img{{width:110px;border-radius:6px}}.x{{font-weight:bold;white-space:nowrap;color:#fc3}}small{{color:#aaa}}
-.n{{white-space:nowrap}}.vel{{color:#7e7;font-weight:bold}}th[data-k]{{cursor:pointer;user-select:none;color:#8cf}}
-th.dang{{color:#fc3}}.loc{{margin:8px 0 10px}}.loc button{{background:#2a2a2a;color:#ddd;border:1px solid #444;
-border-radius:14px;padding:4px 12px;margin-right:6px;cursor:pointer}}.loc button.on{{background:#fc3;color:#111;border-color:#fc3}}
-.box{{background:#1d1d1d;padding:14px 18px;border-radius:10px;margin-bottom:22px}}nav a{{margin-right:16px}}</style>
-<h1>Shiba Viral — {datetime.now():%H:%M %d/%m/%Y}</h1>
-<nav><a href="#cohoi">🎯 Cơ hội</a><a href="#khampha">🔎 Khám phá</a>
-<a href="#youtube">YouTube VN</a><a href="#tukhoa">Từ khoá</a></nav>
-<p><small>Bấm tiêu đề cột để sắp xếp (bấm lại để đảo chiều). Nút thời lượng để lọc.</small></p>
-<div class="box" id="cohoi"><h2>🎯 Cơ hội: video nóng trên Douyin + chưa ai reup lên YouTube VN</h2><ul>{ch_html}</ul></div>
-<div class="box" id="khampha"><h2>🔎 Khám phá — video lạ tự tìm trên Douyin ({ngay} ngày)</h2>
-<p><small>Like/fan cao = kênh nhỏ mà video vẫn nổ → nội dung tự viral.</small></p>
-{_bang_dy("bang_kp", kp, "x_fan", "Like/fan")}
-<h3>Kênh lạ nên theo dõi thêm trong Shiba Downloader</h3><ul>{gy_html}</ul></div>
-<div class="box" id="youtube"><h2>YouTube VN đang lên</h2>{yt_html}</div>
-<div class="box" id="tukhoa"><h2>Từ khoá đang lên (7 ngày)</h2><table>{kw_html}</table></div>{JS}"""
-    ct.OUT.mkdir(exist_ok=True)
-    path = ct.OUT / f"viral_{datetime.now():%Y%m%d_%H%M}.html"
-    path.write_text(page, encoding="utf-8")
-    return path
+CSS = """<style>body{font-family:-apple-system,sans-serif;margin:0;padding:18px max(3vw,12px);background:#111;color:#eee}
+a{color:#8cf}h1{font-size:26px;margin:4px 0 12px}h2{font-size:20px;margin:0 0 8px}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #333;padding:7px;vertical-align:top;text-align:left}
+td img{width:110px;border-radius:6px}.x{font-weight:bold;white-space:nowrap;color:#fc3}small{color:#aaa}
+.n{white-space:nowrap}.vel{color:#7e7;font-weight:bold}th[data-k]{cursor:pointer;user-select:none;color:#8cf}
+th.dang{color:#fc3}.loc{margin:8px 0 10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.loc button{background:#2a2a2a;color:#ddd;border:1px solid #444;border-radius:14px;padding:6px 12px;cursor:pointer;min-height:36px}
+.loc button.on{background:#fc3;color:#111;border-color:#fc3}.scroll{overflow-x:auto}
+.box{background:#1d1d1d;padding:14px 16px;border-radius:10px;margin-bottom:18px}nav a{margin-right:16px}
+.tag{display:inline-block;background:#2a2a2a;border-radius:10px;padding:2px 8px;margin:2px;font-size:13px}</style>"""
 
 
-# ═════════════════════════ main ═════════════════════════
-
-def chay(viec: str = "tat_ca", check: int = 8, ngay: int = 30,
-         hien_chrome: bool = False, mo: bool = True, so_tu: int = 10, so_hot: int = 5,
-         so_moi_tu: int = 40) -> Path:
-    ct.CACHE.mkdir(exist_ok=True)
-    con = vdb()
-    yt, kw, kp, goi_y = [], [], [], []
-    if viec in ("tat_ca", "youtube"):
-        yt = quet_youtube(con, ngay)
-        kw = tu_khoa(con)
-    if viec in ("tat_ca", "khampha"):
-        tus = tu_khoa_kham_pha(kw, so_tu)
-        if not tus and not so_hot:
-            log("• Chưa có từ khoá khám phá: thêm vào tu_khoa_douyin.txt")
-        else:
-            kp = quet_kham_pha(tus, so_hot, so_moi_tu, hien_chrome)
-            luu_douyin(con, kp)
-            goi_y = goi_y_kenh(kp, kenh_douyin())
-            if check:
-                uv = sorted([v for v in kp if v["tuoi_gio"] <= ngay * 24 and v["likes"] >= 1000],
-                            key=lambda v: -v["toc_do"])
-                check_top(con, uv, check)
-    path = bao_cao(yt, kw, ngay, kp, goi_y)
-    log("")
-    log(f"══ Khám phá: {len(kp)} video · YouTube: {sum(v['x'] >= 3 for v in yt)} video vượt trội · từ khoá: {len(kw)} ══")
-    for v in sorted([v for v in kp if v["tuoi_gio"] <= ngay * 24], key=lambda v: -v["toc_do"])[:10]:
-        st = ct.trang_thai(len(v["matches"]))[0] if "matches" in v else "chưa check"
-        log(f"  {ct._so(v['toc_do']):>6}/giờ {_dur(v['duration']):>6} {st:10} {v['kenh'][:12]:12} {v['caption'][:36]}")
-    log(f"\nBáo cáo: {path}")
-    if mo and sys.platform == "darwin":
+def mo_file(path: Path) -> None:
+    if sys.platform == "darwin":
         import os
         os.system(f'open "{path}"')
-    return path
-
-
-def main() -> None:
-    ap = argparse.ArgumentParser(description="Tìm video viral Douyin + YouTube VN")
-    ap.add_argument("viec", nargs="?", default="tat_ca", choices=["tat_ca", "khampha", "youtube"])
-    ap.add_argument("--check-top", type=int, default=8, help="check trùng YouTube cho N video nóng nhất (mỗi phần)")
-    ap.add_argument("--khong-check", action="store_true")
-    ap.add_argument("--ngay", type=int, default=30, help="chỉ xét video đăng trong N ngày")
-    ap.add_argument("--so-tu-khoa", type=int, default=10, help="số từ khoá tìm trên Douyin (khám phá)")
-    ap.add_argument("--so-hot", type=int, default=5, help="số chủ đề hot search Douyin để xem (0 = bỏ)")
-    ap.add_argument("--so-moi-tu", type=int, default=40, help="số video lấy cho mỗi từ khoá")
-    ap.add_argument("--hien-chrome", action="store_true")
-    a = ap.parse_args()
-    try:
-        chay(a.viec, 0 if a.khong_check else a.check_top, a.ngay, a.hien_chrome,
-             so_tu=a.so_tu_khoa, so_hot=a.so_hot, so_moi_tu=a.so_moi_tu)
-    except Exception as e:
-        log(f"\n✗ Lỗi: {e}")
-        sys.exit(1)
-
-
-if __name__ == "__main__":
-    main()
