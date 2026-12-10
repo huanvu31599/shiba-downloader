@@ -1,23 +1,16 @@
-"""Shiba Viral — tìm video viral trên Douyin + YouTube Việt Nam, và từ khoá đang lên.
+"""Shiba Viral — tự tìm video viral trên Douyin (không cần danh sách kênh) + YouTube Việt Nam + từ khoá đang lên.
 
-Chạy:  python3 viral.py                 → chạy hết: Douyin + check trùng top viral + YouTube VN + từ khoá
-       python3 viral.py douyin          → chỉ quét Douyin (+ check trùng top viral)
-       python3 viral.py youtube         → chỉ quét YouTube VN + từ khoá
-       python3 viral.py khampha         → chỉ tự tìm video lạ trên Douyin (từ khoá + hot search)
-Tuỳ chọn: --so-video 30  --check-top 8  --ngay 30  --so-tu-khoa 10  --so-hot 5  --khong-check  --hien-chrome
+Chạy:  python3 viral.py              → chạy hết: YouTube VN + từ khoá → Khám phá Douyin → check trùng
+       python3 viral.py khampha      → chỉ tự tìm video lạ trên Douyin (từ khoá + hot search)
+       python3 viral.py youtube      → chỉ quét YouTube VN + từ khoá
+Tuỳ chọn: --check-top 8  --ngay 30  --so-tu-khoa 10  --so-hot 5  --so-moi-tu 40  --khong-check  --hien-chrome
 
 Nguồn:
-  Douyin  : các kênh đang theo dõi trong Shiba Downloader (~/DouyinDownloader/watchlist.json)
-            + link thêm trong kenh_douyin.txt
-  YouTube : kenh_moi.txt (mỗi dòng 1 kênh: link, @handle hoặc UC...)
-            + kênh đối thủ mà Check trùng đã tìm ra (tự thêm)
-            Có youtube_key.txt (YouTube Data API key) thì số liệu chính xác hơn; không có thì dùng yt-dlp.
+  Douyin  : tìm theo tu_khoa_douyin.txt + từ khoá YouTube VN đang lên (dịch sang Trung) + hot search Douyin
+  YouTube : kenh_moi.txt + kênh đối thủ mà Check trùng đã tìm ra (tự thêm)
 
-Chấm điểm:
-  Vượt trội (x) = lượt thích (Douyin) / view (YouTube) của video ÷ trung vị của chính kênh đó.
-     x>=3 🔥 đáng chú ý · x>=10 🔥🔥 viral thật
-  Tốc độ = tăng bao nhiêu mỗi giờ (tính từ lúc đăng, và từ lần quét trước nếu có).
-  Douyin: share/like và lưu/like cao = nội dung lan truyền mạnh.
+Chấm điểm: Like/giờ (velocity) · Like/fan · Share/like · Lưu/like.
+Check trùng YouTube: chỉ so bằng chữ (tiêu đề giống caption hoặc câu dịch).
 """
 from __future__ import annotations
 
@@ -100,90 +93,6 @@ def kenh_douyin() -> list[dict]:
             seen.add(key)
             res.append(k)
     return res
-
-
-def quet_douyin(kenhs: list[dict], so_video: int, hien_chrome: bool) -> list[dict]:
-    """Mở lần lượt từng kênh trong CÙNG một Chrome, lấy ~so_video video mới nhất mỗi kênh."""
-    bw = ct.nap_shiba()
-    from playwright.sync_api import sync_playwright
-    tat_ca = []
-    lock = bw.acquire_lock()
-    try:
-        with sync_playwright() as p:
-            ctx = bw.open_browser(p, visible=hien_chrome or None)
-            try:
-                for i, k in enumerate(kenhs, 1):
-                    raw, st = {}, {"has_more": True}
-
-                    def on_response(resp, raw=raw, st=st):
-                        if bw.POST_API not in resp.url:
-                            return
-                        try:
-                            data = resp.json()
-                        except Exception:
-                            return
-                        st["has_more"] = bool(data.get("has_more"))
-                        for a in data.get("aweme_list") or []:
-                            if a.get("aweme_id") and not a.get("images"):
-                                raw[str(a["aweme_id"])] = a
-
-                    log(f"• Douyin {i}/{len(kenhs)}: {k['name'] or k['link'][:60]}")
-                    page = bw.new_page(ctx)
-                    try:
-                        page.on("response", on_response)
-                        bw.open_url(page, k["link"])
-                        for j in range(80):
-                            if len(raw) >= so_video or (raw and not st["has_more"]):
-                                break
-                            if j % 5 == 4:
-                                try:
-                                    page.evaluate(bw.SCROLL_JS)
-                                except Exception:
-                                    pass
-                            page.wait_for_timeout(500)
-                    finally:
-                        try:
-                            page.close()
-                        except Exception:
-                            pass
-                    if not raw:
-                        log("    ! không lấy được video (Douyin đòi xác minh? thử --hien-chrome)")
-                        continue
-                    vids = [ct.tach_video(ctx, bw, a, tai_bia=False) for a in raw.values()]
-                    vids.sort(key=lambda v: v["time"], reverse=True)
-                    vids = vids[:so_video]
-                    cham_douyin(vids)
-                    # chỉ tải ảnh bìa cho video nổi bật (dùng để so ảnh khi check trùng)
-                    for v in vids:
-                        if v["x"] >= 2:
-                            v["cover"] = ct.tach_video(ctx, bw, raw[v["id"]], tai_bia=True)["cover"]
-                    for v in vids:
-                        v["kenh"] = k["name"] or v["author"]
-                    log(f"    {len(vids)} video · trung vị {ct._so(vids[0]['median'])} like · "
-                        f"{sum(v['x'] >= 3 for v in vids)} video vượt trội")
-                    tat_ca += vids
-                    if i < len(kenhs):
-                        time.sleep(random.uniform(3, 6))
-            finally:
-                try:
-                    ctx.close()
-                except Exception:
-                    pass
-    finally:
-        lock.close()
-    return tat_ca
-
-
-def cham_douyin(vids: list[dict]) -> None:
-    likes = [v["likes"] for v in vids if v["likes"] is not None]
-    med = statistics.median(likes) if likes else 0
-    for v in vids:
-        v["median"] = med
-        v["x"] = round(v["likes"] / max(med, 1), 1)
-        v["share_rate"] = v["shares"] / max(v["likes"], 1)
-        v["save_rate"] = v["saves"] / max(v["likes"], 1)
-        v["tuoi_gio"] = _gio(v["time"])
-        v["toc_do"] = v["likes"] / v["tuoi_gio"] if v["tuoi_gio"] else 0
 
 
 def luu_douyin(con, vids: list[dict]) -> None:
@@ -358,9 +267,6 @@ def quet_kham_pha(tu_khoas: list[str], so_hot: int, so_moi_tu: int, hien_chrome:
 
                 vids = list(ket_qua.values())
                 cham_kham_pha(vids)
-                # chỉ tải ảnh bìa cho video đủ "nóng" (để so ảnh khi check trùng)
-                for v in sorted(vids, key=lambda v: -v["toc_do"])[:40]:
-                    v["cover"] = ct.tach_video(ctx, bw, v["_raw"], tai_bia=True)["cover"]
                 for v in vids:
                     v.pop("_raw", None)
                 return vids
@@ -634,7 +540,7 @@ def _dy_rows(ds: list[dict], cot_x: str) -> str:
             yt_rank = len(v["matches"])
         else:
             tt, yt_rank = "<small>chưa check</small>", 99
-        cover = f'<img src="file://{e(v["cover"])}">' if v.get("cover") else ""
+        cover = ""
         moi = f'<br><small>gần đây +{ct._so(v["toc_do_moi"])}/giờ</small>' if v.get("toc_do_moi") else ""
         nguon = f'<br><small>🔎 {e(", ".join(v["nguon"][:3]))}</small>' if v.get("nguon") else ""
         fan = f' <small>({ct._so(v["followers"])} fan)</small>' if v.get("followers") else ""
@@ -694,15 +600,13 @@ document.querySelectorAll('.loc').forEach(box=>{
 </script>"""
 
 
-def bao_cao(dy: list[dict], yt: list[dict], kw: list[dict], ngay: int,
+def bao_cao(yt: list[dict], kw: list[dict], ngay: int,
             kp: list[dict] | None = None, goi_y: list[dict] | None = None) -> Path:
     e = ct.html.escape
     kp = kp or []
-    dy = sorted([v for v in dy if v["tuoi_gio"] <= ngay * 24 and v["x"] >= 2], key=lambda v: -v["toc_do"])[:80]
     kp = sorted([v for v in kp if v["tuoi_gio"] <= ngay * 24], key=lambda v: -v["toc_do"])[:150]
 
-    co_hoi = [v for v in dy if v["x"] >= 3 and "matches" in v and not v["matches"]] + \
-             [v for v in kp if "matches" in v and not v["matches"]]
+    co_hoi = [v for v in kp if "matches" in v and not v["matches"]]
     co_hoi.sort(key=lambda v: -v["toc_do"])
     ch_html = "".join(
         f'<li><b>{e(v["kenh"])}</b> — <a href="{v["url"]}" target="_blank">{e(v["caption"][:80] or v["id"])}</a>'
@@ -748,7 +652,7 @@ th.dang{{color:#fc3}}.loc{{margin:8px 0 10px}}.loc button{{background:#2a2a2a;co
 border-radius:14px;padding:4px 12px;margin-right:6px;cursor:pointer}}.loc button.on{{background:#fc3;color:#111;border-color:#fc3}}
 .box{{background:#1d1d1d;padding:14px 18px;border-radius:10px;margin-bottom:22px}}nav a{{margin-right:16px}}</style>
 <h1>Shiba Viral — {datetime.now():%H:%M %d/%m/%Y}</h1>
-<nav><a href="#cohoi">🎯 Cơ hội</a><a href="#khampha">🔎 Khám phá</a><a href="#douyin">Kênh theo dõi</a>
+<nav><a href="#cohoi">🎯 Cơ hội</a><a href="#khampha">🔎 Khám phá</a>
 <a href="#youtube">YouTube VN</a><a href="#tukhoa">Từ khoá</a></nav>
 <p><small>Bấm tiêu đề cột để sắp xếp (bấm lại để đảo chiều). Nút thời lượng để lọc.</small></p>
 <div class="box" id="cohoi"><h2>🎯 Cơ hội: video nóng trên Douyin + chưa ai reup lên YouTube VN</h2><ul>{ch_html}</ul></div>
@@ -756,8 +660,6 @@ border-radius:14px;padding:4px 12px;margin-right:6px;cursor:pointer}}.loc button
 <p><small>Like/fan cao = kênh nhỏ mà video vẫn nổ → nội dung tự viral.</small></p>
 {_bang_dy("bang_kp", kp, "x_fan", "Like/fan")}
 <h3>Kênh lạ nên theo dõi thêm trong Shiba Downloader</h3><ul>{gy_html}</ul></div>
-<div class="box" id="douyin"><h2>Kênh đang theo dõi — video vượt trội ({ngay} ngày)</h2>
-{_bang_dy("bang_dy", dy, "x", "Vượt trội")}</div>
 <div class="box" id="youtube"><h2>YouTube VN đang lên</h2>{yt_html}</div>
 <div class="box" id="tukhoa"><h2>Từ khoá đang lên (7 ngày)</h2><table>{kw_html}</table></div>{JS}"""
     ct.OUT.mkdir(exist_ok=True)
@@ -768,25 +670,15 @@ border-radius:14px;padding:4px 12px;margin-right:6px;cursor:pointer}}.loc button
 
 # ═════════════════════════ main ═════════════════════════
 
-def chay(viec: str = "tat_ca", so_video: int = 30, check: int = 8, ngay: int = 30,
+def chay(viec: str = "tat_ca", check: int = 8, ngay: int = 30,
          hien_chrome: bool = False, mo: bool = True, so_tu: int = 10, so_hot: int = 5,
          so_moi_tu: int = 40) -> Path:
     ct.CACHE.mkdir(exist_ok=True)
     con = vdb()
-    dy, yt, kw, kp, goi_y = [], [], [], [], []
+    yt, kw, kp, goi_y = [], [], [], []
     if viec in ("tat_ca", "youtube"):
         yt = quet_youtube(con, ngay)
         kw = tu_khoa(con)
-    if viec in ("tat_ca", "douyin"):
-        kenhs = kenh_douyin()
-        if kenhs:
-            dy = quet_douyin(kenhs, so_video, hien_chrome)
-            luu_douyin(con, dy)
-            if check:
-                uv = sorted([v for v in dy if v["x"] >= 2 and v["tuoi_gio"] <= ngay * 24], key=lambda v: -v["x"])
-                check_top(con, uv, check)
-        else:
-            log("• Chưa có kênh Douyin theo dõi (bỏ qua phần này)")
     if viec in ("tat_ca", "khampha"):
         tus = tu_khoa_kham_pha(kw, so_tu)
         if not tus and not so_hot:
@@ -799,17 +691,12 @@ def chay(viec: str = "tat_ca", so_video: int = 30, check: int = 8, ngay: int = 3
                 uv = sorted([v for v in kp if v["tuoi_gio"] <= ngay * 24 and v["likes"] >= 1000],
                             key=lambda v: -v["toc_do"])
                 check_top(con, uv, check)
-    path = bao_cao(dy, yt, kw, ngay, kp, goi_y)
+    path = bao_cao(yt, kw, ngay, kp, goi_y)
     log("")
-    hot = sorted([v for v in dy if v["x"] >= 3 and v["tuoi_gio"] <= ngay * 24], key=lambda v: -v["x"])
-    log(f"══ Khám phá: {len(kp)} video · kênh theo dõi: {len(hot)} vượt trội · "
-        f"YouTube: {sum(v['x'] >= 3 for v in yt)} · từ khoá: {len(kw)} ══")
+    log(f"══ Khám phá: {len(kp)} video · YouTube: {sum(v['x'] >= 3 for v in yt)} video vượt trội · từ khoá: {len(kw)} ══")
     for v in sorted([v for v in kp if v["tuoi_gio"] <= ngay * 24], key=lambda v: -v["toc_do"])[:10]:
         st = ct.trang_thai(len(v["matches"]))[0] if "matches" in v else "chưa check"
         log(f"  {ct._so(v['toc_do']):>6}/giờ {_dur(v['duration']):>6} {st:10} {v['kenh'][:12]:12} {v['caption'][:36]}")
-    for v in hot[:10]:
-        st = ct.trang_thai(len(v["matches"]))[0] if "matches" in v else "chưa check"
-        log(f"  x{v['x']:<6} {st:10} {v['kenh'][:14]:14} {v['caption'][:40]}")
     log(f"\nBáo cáo: {path}")
     if mo and sys.platform == "darwin":
         import os
@@ -819,8 +706,7 @@ def chay(viec: str = "tat_ca", so_video: int = 30, check: int = 8, ngay: int = 3
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Tìm video viral Douyin + YouTube VN")
-    ap.add_argument("viec", nargs="?", default="tat_ca", choices=["tat_ca", "douyin", "khampha", "youtube"])
-    ap.add_argument("--so-video", type=int, default=30, help="số video mới nhất mỗi kênh Douyin theo dõi")
+    ap.add_argument("viec", nargs="?", default="tat_ca", choices=["tat_ca", "khampha", "youtube"])
     ap.add_argument("--check-top", type=int, default=8, help="check trùng YouTube cho N video nóng nhất (mỗi phần)")
     ap.add_argument("--khong-check", action="store_true")
     ap.add_argument("--ngay", type=int, default=30, help="chỉ xét video đăng trong N ngày")
@@ -830,7 +716,7 @@ def main() -> None:
     ap.add_argument("--hien-chrome", action="store_true")
     a = ap.parse_args()
     try:
-        chay(a.viec, a.so_video, 0 if a.khong_check else a.check_top, a.ngay, a.hien_chrome,
+        chay(a.viec, 0 if a.khong_check else a.check_top, a.ngay, a.hien_chrome,
              so_tu=a.so_tu_khoa, so_hot=a.so_hot, so_moi_tu=a.so_moi_tu)
     except Exception as e:
         log(f"\n✗ Lỗi: {e}")

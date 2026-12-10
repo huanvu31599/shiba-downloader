@@ -7,7 +7,7 @@ Cách làm:
      (caption, thời lượng, ảnh bìa, lượt thích/chia sẻ...).
   2. Tạo câu tìm: caption tiếng Trung, caption dịch tiếng Việt (Gemini), tên kênh.
   3. Tìm trên YouTube bằng yt-dlp (không tốn quota API).
-  4. Chấm từng kết quả: thời lượng + ảnh thumbnail + tiêu đề. Khớp 2/3 = đã có trên YouTube.
+  4. Chấm từng kết quả bằng chữ: tiêu đề giống caption / câu dịch >= 50% (bỏ bản lệch thời lượng quá xa).
   5. Xuất báo cáo HTML (tự mở) + lưu lịch sử vào lich_su.db.
 """
 from __future__ import annotations
@@ -39,8 +39,6 @@ DB = TOOL_DIR / "lich_su.db"
 
 SO_KET_QUA_TIM = 15          # mỗi câu tìm lấy 15 kết quả YouTube
 NGHI_GIUA_LAN_TIM = (2, 5)   # giây, tránh bị YouTube chặn
-NGUONG_ANH = 12              # khoảng cách phash <= 12 → ảnh giống
-NGUONG_ANH_CHAC = 6          # <= 6 → gần như chắc chắn cùng video
 NGUONG_TIEU_DE = 0.5
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
@@ -69,7 +67,7 @@ def nap_shiba():
     return bw
 
 
-def tach_video(ctx, bw, a: dict, tai_bia: bool = True) -> dict:
+def tach_video(ctx, bw, a: dict, tai_bia: bool = False) -> dict:
     """aweme (JSON Douyin) → dict video gọn; tải ảnh bìa vào cache."""
     aid = str(a["aweme_id"])
     v, st = a.get("video") or {}, a.get("statistics") or {}
@@ -268,62 +266,6 @@ def chi_tiet_youtube(vid: str) -> dict:
 
 # ───────────────────────── 4. So khớp ─────────────────────────
 
-def _tai(url: str, path: Path) -> Path | None:
-    if path.exists() and path.stat().st_size > 0:
-        return path
-    try:
-        req = urllib.request.Request(url, headers={"User-Agent": UA})
-        with urllib.request.urlopen(req, timeout=15) as r:
-            path.write_bytes(r.read())
-        return path
-    except Exception:
-        return None
-
-
-def thumb_youtube(vid: str) -> Path | None:
-    d = CACHE / "yt"
-    d.mkdir(parents=True, exist_ok=True)
-    return _tai(f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg", d / f"{vid}.jpg")
-
-
-_HASH: dict[str, list] = {}
-
-
-def hashes(path: str | Path | None) -> list:
-    """phash của ảnh đã cắt viền đen (Shorts trên YouTube có viền) + phash phần giữa (bù khác tỉ lệ khung)."""
-    if not path:
-        return []
-    key = str(path)
-    if key in _HASH:
-        return _HASH[key]
-    out = []
-    try:
-        import imagehash
-        from PIL import Image
-        img = Image.open(path).convert("RGB")
-        g = img.convert("L").point(lambda x: 255 if x > 28 else 0)
-        box = g.getbbox()
-        if box:
-            img = img.crop(box)
-        w, h = img.size
-        if w >= 40 and h >= 40:
-            out.append(imagehash.phash(img))
-            s = min(w, h)
-            cx, cy = w // 2, h // 2
-            out.append(imagehash.phash(img.crop((cx - s // 2, cy - s // 2, cx + s // 2, cy + s // 2))))
-    except Exception:
-        out = []
-    _HASH[key] = out
-    return out
-
-
-def khoang_cach_anh(a, b) -> int | None:
-    ha, hb = hashes(a), hashes(b)
-    if len(ha) < 2 or len(hb) < 2:
-        return None
-    return min(ha[0] - hb[0], ha[1] - hb[1])
-
-
 def _norm(s: str) -> str:
     s = unicodedata.normalize("NFC", s or "").lower()
     return re.sub(r"[^\w\s]", " ", s)
@@ -347,24 +289,16 @@ def giong_tieu_de(title: str, zh: str, vi: str) -> float:
 
 
 def cham_diem(dv: dict, c: dict, vi: str) -> dict:
-    """3 tiêu chí: thời lượng, ảnh, tiêu đề. Khớp >=2 (hoặc ảnh cực giống) = trùng."""
-    res = {"dur_diff": None, "dur_ok": None, "anh": None, "anh_ok": None,
-           "tieu_de": giong_tieu_de(c["title"], dv["caption"], vi)}
+    """Chỉ so bằng CHỮ: tiêu đề YouTube giống caption (tiếng Trung) hoặc câu dịch tiếng Việt.
+    Thời lượng có sẵn trong kết quả tìm (không tốn gì thêm) → chỉ dùng để loại bản lệch quá xa."""
+    res = {"dur_diff": None, "dur_ok": None, "tieu_de": giong_tieu_de(c["title"], dv["caption"], vi)}
     if dv["duration"] and c.get("duration"):
         diff = abs(dv["duration"] - c["duration"])
         res["dur_diff"] = round(diff, 1)
-        res["dur_ok"] = diff <= max(3, dv["duration"] * 0.08)     # cho phép reup tua nhanh/cắt nhẹ
+        res["dur_ok"] = diff <= max(3, dv["duration"] * 0.08)
     lech_xa = res["dur_diff"] is not None and res["dur_diff"] > max(15, dv["duration"] * 0.25)
-    # chỉ tải thumbnail khi có khả năng (thời lượng gần hoặc tiêu đề giống) để đỡ chậm
-    if dv.get("cover") and not lech_xa and (res["dur_ok"] is not False or res["tieu_de"] >= 0.3):
-        t = thumb_youtube(c["id"])
-        d = khoang_cach_anh(dv["cover"], t) if t else None
-        res["anh"] = int(d) if d is not None else None
-        res["anh_ok"] = res["anh"] is not None and res["anh"] <= NGUONG_ANH
-    diem = sum(bool(x) for x in (res["dur_ok"], res["anh_ok"], res["tieu_de"] >= NGUONG_TIEU_DE))
-    chac = res["anh"] is not None and res["anh"] <= NGUONG_ANH_CHAC and not lech_xa
-    res["diem"] = diem
-    res["trung"] = bool((diem >= 2 and not lech_xa) or chac)
+    res["diem"] = res["tieu_de"]
+    res["trung"] = bool(res["tieu_de"] >= NGUONG_TIEU_DE and not lech_xa)
     return res
 
 
@@ -439,9 +373,7 @@ def bao_cao(link: str, author: str, vi_author: str, videos: list, doi_thu: list,
             f'<div class="m"><a href="{e(m["url"])}" target="_blank"><img src="https://i.ytimg.com/vi/{m["id"]}/mqdefault.jpg"></a>'
             f'<div><a href="{e(m["url"])}" target="_blank">{e(m["title"][:90])}</a><br>'
             f'<b>{e(m.get("channel") or "")}</b> · {_so(m.get("views"))} view · đăng {_ngay(m.get("upload_date", ""))}<br>'
-            f'<small>khớp: {"⏱" if m["cham"]["dur_ok"] else ""}{"🖼" if m["cham"]["anh_ok"] else ""}'
-            f'{"🔤" if m["cham"]["tieu_de"] >= NGUONG_TIEU_DE else ""} '
-            f'(lệch {m["cham"]["dur_diff"]}s · ảnh {m["cham"]["anh"]} · chữ {m["cham"]["tieu_de"]})</small></div></div>'
+            f'<small>giống chữ {m["cham"]["tieu_de"]:.0%} · lệch thời lượng {m["cham"]["dur_diff"]}s</small></div></div>'
             for m in v["matches"]) or "—"
         truoc = f'<br><small>lần trước ({v["truoc"][1][:10]}): {v["truoc"][0]} bản</small>' if v.get("truoc") else ""
         rows.append(
@@ -494,9 +426,7 @@ def tim_pool(queries: list[str]) -> dict:
             pool.setdefault(c["id"], c)
         if i < len(queries):
             time.sleep(random.uniform(*NGHI_GIUA_LAN_TIM))
-    log(f"• {len(pool)} video YouTube để so — đang so thời lượng / ảnh / tiêu đề...")
-    with ThreadPoolExecutor(8) as ex:                  # tải sẵn thumbnail song song
-        list(ex.map(thumb_youtube, pool.keys()))
+    log(f"• {len(pool)} video YouTube để so tiêu đề...")
     return pool
 
 
@@ -508,7 +438,7 @@ def so_khop(videos: list[dict], pool: dict) -> None:
             ch = cham_diem(v, c, v.get("vi", ""))
             if ch["trung"]:
                 ms.append({**c, "cham": ch})
-        ms.sort(key=lambda m: (-m["cham"]["diem"], m["cham"]["anh"] if m["cham"]["anh"] is not None else 99))
+        ms.sort(key=lambda m: -m["cham"]["diem"])
         v["matches"] = ms
     ids = list({m["id"] for v in videos for m in v["matches"]})[:40]
     if ids:
