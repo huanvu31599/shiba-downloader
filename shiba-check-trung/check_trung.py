@@ -25,6 +25,7 @@ import sys
 import time
 import unicodedata
 import urllib.error
+import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
@@ -333,6 +334,61 @@ def cham_diem(dv: dict, c: dict, vi: str) -> dict:
     return res
 
 
+# ───────────────────────── Giao diện báo cáo (vàng – đen) ─────────────────────────
+CSS = """<style>
+:root{--bg:#0a0a0a;--card:#161616;--line:#2a2a2a;--ink:#f5f5f5;--mute:#a3a3a3;--y:#ffd60a;--yd:#e6be00;
+--ok:#4ade80;--warn:#ffd60a;--bad:#ff5c5c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;
+ padding:0 max(3vw,12px) 40px;overflow-x:clip}
+a{color:var(--y)}small,.mute{color:var(--mute);font-size:13px}
+h1{font-size:clamp(24px,5vw,34px);line-height:1.1;margin:0}h2{font-size:20px;margin:0 0 10px}h3{font-size:17px;margin:14px 0 8px}
+header.top{background:var(--y);color:#0a0a0a;margin:0 calc(-1*max(3vw,12px)) 16px;padding:18px max(3vw,12px)}
+header.top small{color:#3a3200}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:16px}
+.box.loi{border-color:var(--bad)}
+.tag{display:inline-block;background:#262626;border:1px solid var(--line);border-radius:999px;padding:3px 10px;margin:3px 3px 0 0;font-size:13px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:12px;
+ background:var(--y);color:#0a0a0a;font-weight:700;text-decoration:none;border:2px solid var(--y);font-size:15px}
+.btn:hover{background:var(--yd)}.btn.phu{background:transparent;color:var(--y)}.btn.phu:hover{background:#2a2400}
+.dk{position:sticky;top:0;z-index:5;background:var(--card);padding:10px 0 8px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.hang{display:flex;gap:8px;overflow-x:auto;padding:4px 0;align-items:center;scrollbar-width:none}
+.nhan{flex:none;color:var(--mute);font-size:13px;width:5.6em}
+.chip{flex:none;min-height:44px;padding:0 16px;border-radius:999px;border:2px solid #3a3a3a;background:#1c1c1c;
+ color:var(--ink);font:600 15px inherit;cursor:pointer}
+.chip:hover{border-color:var(--y)}.chip.on{background:var(--y);border-color:var(--y);color:#0a0a0a}
+.chip:focus-visible,.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.dem{font-size:13px;color:var(--mute);padding-top:4px}
+.list{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:980px){.list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.card{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;background:var(--card);border:1px solid var(--line);
+ border-radius:16px;padding:14px}
+.card[hidden]{display:none}
+.bia{position:relative;height:128px;border-radius:12px;background:linear-gradient(160deg,#2b2b2b,#111);overflow:hidden}
+.bia img{width:100%;height:100%;object-fit:cover}
+.dur{position:absolute;right:6px;bottom:6px;background:#000c;color:var(--y);font-weight:700;font-size:13px;padding:1px 7px;border-radius:6px}
+.kenh{font-size:13px;color:var(--mute)}
+.cap{display:block;color:var(--ink);font-weight:600;text-decoration:none;line-height:1.35;margin:2px 0}
+.cap:hover{color:var(--y)}.vi{color:var(--mute);font-size:14px}
+.so{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.vel{background:var(--y);color:#0a0a0a;font-weight:800;border-radius:8px;padding:2px 9px;font-size:14px;white-space:nowrap}
+.pill{background:#232323;border-radius:8px;padding:2px 8px;font-size:13px;white-space:nowrap}
+.nguon{font-size:12px;color:var(--mute)}
+.yt{margin-top:6px;font-weight:700;font-size:14px}.yt.ok{color:var(--ok)}.yt.warn{color:var(--warn)}.yt.bad{color:var(--bad)}.yt.chua{color:var(--mute)}
+.nut{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.nut .btn{flex:1 1 140px}
+@media(max-width:520px){.card{grid-template-columns:76px minmax(0,1fr);gap:10px;padding:12px}.bia{height:104px}}
+ul.ch{list-style:none;padding:0;margin:0}ul.ch li{padding:10px 0;border-bottom:1px solid var(--line)}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:9px 6px;vertical-align:top;text-align:left}
+td img{width:120px;border-radius:10px}.x{font-weight:800;white-space:nowrap;color:var(--y)}
+.m{display:flex;gap:10px;margin-bottom:10px}.m img{width:140px}
+.tt{white-space:nowrap;font-weight:800}.xanh .tt{color:var(--ok)}.vang .tt{color:var(--warn)}.do .tt{color:var(--bad)}
+.trong{color:var(--mute);padding:20px;text-align:center}
+@media(max-width:600px){table.stack thead{display:none}table.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}
+ table.stack td{border:0;padding:3px 0}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>"""
+
+
 # ───────────────────────── 5. Lịch sử + báo cáo ─────────────────────────
 
 def db() -> sqlite3.Connection:
@@ -417,18 +473,13 @@ def bao_cao(link: str, author: str, vi_author: str, videos: list, doi_thu: list,
                  for d in doi_thu) or "<li>Chưa thấy kênh nào</li>"
     cc = ("".join(f'<li>⚠️ <a href="{e(c["url"] or "#")}" target="_blank">{e(c["channel"])}</a></li>' for c in chinh_chu))
     cc_html = f'<h3>Có thể là kênh YouTube chính chủ (rủi ro bản quyền)</h3><ul>{cc}</ul>' if cc else ""
-    page = f"""<!doctype html><meta charset="utf-8"><title>Check trùng — {e(author)}</title>
-<style>body{{font-family:-apple-system,sans-serif;margin:24px;background:#111;color:#eee}}a{{color:#8cf}}
-table{{border-collapse:collapse;width:100%}}td{{border-bottom:1px solid #333;padding:8px;vertical-align:top}}
-td img{{width:110px;border-radius:6px}}.m{{display:flex;gap:8px;margin-bottom:8px}}.m img{{width:140px}}
-.tt{{white-space:nowrap;font-weight:bold}}.xanh .tt{{color:#5d5}}.vang .tt{{color:#fc3}}.do .tt{{color:#f66}}
-.box{{background:#1d1d1d;padding:14px 18px;border-radius:10px;margin-bottom:18px}}small{{color:#aaa}}</style>
-<h1>Check trùng YouTube — {e(author)} <small>{e(vi_author)}</small></h1>
+    page = f"""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Check trùng — {e(author)}</title>{CSS}
+<header class="top"><h1>Check trùng YouTube — {e(author)}</h1><small>{e(vi_author)}</small></header>
 <div class="box"><a href="{e(link)}" target="_blank">{e(link)}</a><br>
 Check lúc {datetime.now().strftime("%H:%M %d/%m/%Y")} · {len(videos)} video gần nhất<br>
 <h2>Độ phủ: {so_reup}/{len(videos)} video đã bị reup ({phu:.0%})</h2><b>{nhan}</b></div>
 <div class="box"><h3>Kênh YouTube đang reup kênh này (đối thủ)</h3><ul>{dt}</ul>{cc_html}</div>
-<table><tr><th></th><th>Video Douyin</th><th>Trạng thái</th><th>Bản trên YouTube</th></tr>{"".join(rows)}</table>"""
+<div class="box"><table class="stack"><thead><tr><th></th><th>Video Douyin</th><th>Trạng thái</th><th>Bản trên YouTube</th></tr></thead>{"".join(rows)}</table></div>"""
     ten = re.sub(r'[\\/:*?"<>|]', "_", author or "kenh")[:40]
     path = OUT / f"{datetime.now():%Y%m%d_%H%M}_{ten}.html"
     path.write_text(page, encoding="utf-8")

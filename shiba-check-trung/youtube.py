@@ -35,6 +35,7 @@ def bao_cao(yt: list[dict], kw: list[dict], ngay: int) -> "vr.Path":
                 f'<td><b>{e(v["channel"])}</b><br><a href="{url}" target="_blank">{e(v["title"][:110])}</a><br>'
                 f'<small>{ct._so(v["views"])} view · trung vị kênh {ct._so(v["median"])} · {tuoi} · '
                 f'{ct._so(v["toc_do"])} view/giờ{moi} · {"Shorts" if v["is_short"] else vr._dur(v["duration"])}</small></td>'
+                f'<div class="nut"><a class="btn" href="{url}" target="_blank">▶ Xem video</a></div></td>'
                 f'<td class="x">{vr._lua(v["x"])} x{v["x"]}</td></tr>')
         return "".join(out) or "<tr><td>Chưa có</td></tr>"
 
@@ -50,8 +51,7 @@ def bao_cao(yt: list[dict], kw: list[dict], ngay: int) -> "vr.Path":
         '<div class="box">Chưa có kênh: thêm link kênh YouTube VN vào kenh_moi.txt.</div>'
     page = f"""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tìm YouTube {datetime.now():%d/%m}</title>{vr.CSS}
-<h1>YouTube VN đang lên — {datetime.now():%H:%M %d/%m/%Y}</h1>
-<div class="box"><small>{len({v["channel"] for v in yt})} kênh · {len(yt)} video đã quét</small></div>
+<header class="top"><h1>📺 YouTube VN đang lên</h1><small>{datetime.now():%H:%M %d/%m/%Y} · {len({v["channel"] for v in yt})} kênh · {len(yt)} video đã quét</small></header>
 {body}<div class="box"><h2>Từ khoá đang lên (7 ngày)</h2><small>TIM DOUYIN sẽ tự dùng các từ khoá này để tìm trên Douyin.</small>
 <table>{kwh}</table></div>"""
     ct.OUT.mkdir(exist_ok=True)

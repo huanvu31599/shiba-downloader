@@ -52,28 +52,26 @@ def bao_cao(ds: list[dict], tong: int, goi_y: list[dict], nguon: dict, a) -> "vr
     sx = "like" if a.xep == "tim" else "vel"
     co_hoi = sorted([v for v in ds if "matches" in v and not v["matches"]],
                     key=lambda v: -(v["likes"] if a.xep == "tim" else v["toc_do"]))
-    ch = "".join(
-        f'<li><b>{e(v["kenh"])}</b> — <a href="{v["url"]}" target="_blank">{e(v["caption"][:80] or v["id"])}</a>'
-        f'<br><small>{e(v.get("vi") or "")} · {vr._dur(v["duration"])} · ⚡ {ct._so(v["toc_do"])} tim/giờ · '
-        f'❤ {ct._so(v["likes"])}</small></li>' for v in co_hoi) or "<li>Chưa có (cần video đã check và chưa ai reup)</li>"
     gy = "".join(
-        f'<li><a href="{e(k["url"])}" target="_blank"><b>{e(k["ten"])}</b></a> <small>· {ct._so(k["fan"])} fan · '
-        f'{k["so"]} video nóng · nhanh nhất {ct._so(k["toc_do"])} tim/giờ</small></li>' for k in goi_y) or "<li>Chưa có</li>"
-    hot = "".join(f'<span class="tag">🔥 {e(w)}</span>' for w in nguon["hot"]) or "<small>không đọc được</small>"
+        f'<li><b>{e(k["ten"])}</b><br><small>{ct._so(k["fan"])} fan · {k["so"]} video nóng · '
+        f'nhanh nhất {ct._so(k["toc_do"])} tim/giờ</small><div class="nut">'
+        f'<a class="btn phu" href="{e(k["url"])}" target="_blank">Mở kênh</a></div></li>' for k in goi_y
+    ) or '<li class="mute">Chưa có</li>'
+    hot = "".join(f'<span class="tag">🔥 {e(w)}</span>' for w in nguon["hot"]) or "<small>không có chủ đề hợp ngách</small>"
     tu = "".join(f'<span class="tag">{e(w)}</span>' for w in nguon["tu"]) or "<small>không có</small>"
-    loi_html = ('<div class="box" style="border:1px solid #f66"><b>⚠️ Lỗi trong lần chạy này:</b><ul>'
+    loi_html = ('<div class="box loi"><h2>⚠️ Lỗi trong lần chạy này</h2><ul>'
                 + "".join(f"<li>{e(x)}</li>" for x in dict.fromkeys(ct.LOI)) + "</ul></div>") if ct.LOI else ""
     page = f"""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tìm Douyin {datetime.now():%d/%m}</title>{vr.CSS}
-<h1>Tìm Douyin — {datetime.now():%H:%M %d/%m/%Y}</h1>
-<div class="box"><b>Quy tắc:</b> ≤ {a.max_phut:g} phút · đăng trong {a.ngay} ngày · ≥ {ct._so(a.min_tim)} tim ·
-xếp theo {"tổng tim" if a.xep == "tim" else "tốc độ (tim/giờ)"}<br>
-<small>{len(ds)} video qua bộ lọc / {tong} video tìm được</small>
-<p>Top thịnh hành: {hot}</p><p>Từ khoá: {tu}</p></div>
-{loi_html}<div class="box"><h2>🎯 Cơ hội: video nóng + chưa ai reup lên YouTube VN</h2><ul>{ch}</ul></div>
-<div class="box"><h2>Tất cả video</h2><small>Bấm tiêu đề cột để sắp xếp (bấm lại để đảo chiều). Like/fan cao = kênh nhỏ mà vẫn nổ.</small>
-<div class="scroll">{vr._bang_dy("bang", ds, "x_fan", "Like/fan", sx, chips(a.max_phut))}</div></div>
-<div class="box"><h2>Kênh lạ nên theo dõi thêm</h2><ul>{gy}</ul></div>{vr.JS}"""
+<header class="top"><h1>🔥 Tìm Douyin</h1><small>{datetime.now():%H:%M %d/%m/%Y} · ≤ {a.max_phut:g} phút · {a.ngay} ngày ·
+≥ {ct._so(a.min_tim)} tim · xếp theo {"tổng tim" if a.xep == "tim" else "tốc độ"} · {len(ds)}/{tong} video qua bộ lọc</small></header>
+{loi_html}
+<div class="box"><h2>🎯 Cơ hội: {len(co_hoi)} video nóng chưa ai reup</h2>
+{vr._bang_dy("ch", co_hoi, "x_fan", "Like/fan", sx, chips(a.max_phut)) if co_hoi else '<p class="mute">Chưa có (cần video đã check và chưa ai reup).</p>'}</div>
+<div class="box"><h2>Tất cả video</h2>
+{vr._bang_dy("bang", ds, "x_fan", "Like/fan", sx, chips(a.max_phut))}</div>
+<div class="box"><h2>Nguồn tìm</h2><h3>Top thịnh hành (đã lọc theo ngách)</h3>{hot}<h3>Từ khoá</h3>{tu}</div>
+<div class="box"><h2>Kênh lạ nên theo dõi thêm</h2><ul class="ch">{gy}</ul></div>{vr.JS}"""
     ct.OUT.mkdir(exist_ok=True)
     path = ct.OUT / f"douyin_{datetime.now():%Y%m%d_%H%M}.html"
     path.write_text(page, encoding="utf-8")

@@ -569,38 +569,47 @@ def _lua(x: float) -> str:
 
 
 def _dy_rows(ds: list[dict], cot_x: str) -> str:
-    """Hàng bảng Douyin, có data-* để JS sắp xếp / lọc."""
+    """Thẻ video Douyin, có data-* để JS sắp xếp / lọc."""
     e = ct.html.escape
     rows = []
     for v in ds:
         if "matches" in v:
-            tt = ct.trang_thai(len(v["matches"]))[0]
+            n = len(v["matches"])
+            cls = "ok" if n == 0 else "warn" if n <= 2 else "bad"
+            tt = ct.trang_thai(n)[0]
             if v["matches"]:
                 m = v["matches"][0]
-                tt += (f'<br><small><a href="{e(m["url"])}" target="_blank">{e((m.get("channel") or "")[:30])}</a>'
-                       f' · {ct._so(m.get("views"))} view</small>')
-            yt_rank = len(v["matches"])
+                tt += (f' · <a href="{e(m["url"])}" target="_blank">{e((m.get("channel") or "")[:24])}</a>'
+                       f' {ct._so(m.get("views"))} view')
+            yt_rank = n
         else:
-            tt, yt_rank = "<small>chưa check</small>", 99
-        cover = ""
-        moi = f'<br><small>gần đây +{ct._so(v["toc_do_moi"])}/giờ</small>' if v.get("toc_do_moi") else ""
-        nguon = f'<br><small>🔎 {e(", ".join(v["nguon"][:3]))}</small>' if v.get("nguon") else ""
-        fan = f' <small>({ct._so(v["followers"])} fan)</small>' if v.get("followers") else ""
+            cls, tt, yt_rank = "chua", "Chưa check YouTube", 99
+        moi = f'<span class="pill">📈 +{ct._so(v["toc_do_moi"])}/giờ gần đây</span>' if v.get("toc_do_moi") else ""
+        nguon = f'<div class="nguon">🔎 {e(" · ".join(v["nguon"][:3]))}</div>' if v.get("nguon") else ""
+        fan = f' · {ct._so(v["followers"])} fan' if v.get("followers") else ""
         if cot_x == "x":
             xv, xt = v["x"], f'{_lua(v["x"])} x{v["x"]}'
         else:
             xv = v.get("x_fan") or 0
-            xt = f'{xv:g}' if v.get("x_fan") is not None else "?"
+            xt = f'like/fan {xv:g}' if v.get("x_fan") is not None else ""
         ngay_dang = datetime.fromtimestamp(v["time"]).strftime("%d/%m") if v["time"] else "?"
+        bia = (f'<img src="{e(v["cover_url"])}" referrerpolicy="no-referrer" loading="lazy" alt="" '
+               f'onerror="this.remove()">' if v.get("cover_url") else "")
+        q = ct.urllib.parse.quote(v.get("vi") or v["caption"][:40])
         rows.append(
-            f'<tr data-dur="{v["duration"]:.0f}" data-vel="{v["toc_do"]:.0f}" data-like="{v["likes"]}" '
+            f'<article class="card" data-dur="{v["duration"]:.0f}" data-vel="{v["toc_do"]:.0f}" data-like="{v["likes"]}" '
             f'data-x="{xv}" data-share="{v["share_rate"]:.3f}" data-tuoi="{v["tuoi_gio"]:.0f}" data-yt="{yt_rank}">'
-            f'<td>{cover}</td><td><b>{e(v["kenh"])}</b>{fan}<br><a href="{v["url"]}" target="_blank">'
-            f'{e(v["caption"][:110] or "(không caption)")}</a><br><small>{e(v.get("vi") or "")}</small>{nguon}</td>'
-            f'<td class="n">{_dur(v["duration"])}</td>'
-            f'<td class="n vel">{ct._so(v["toc_do"])}{moi}</td><td class="n">{ct._so(v["likes"])}</td>'
-            f'<td class="n x">{xt}</td><td class="n">{v["share_rate"]:.0%}<br><small>★ {v["save_rate"]:.0%}</small></td>'
-            f'<td class="n">{ngay_dang}<br><small>{_gio_txt(v["tuoi_gio"])}</small></td><td>{tt}</td></tr>')
+            f'<div class="bia">{bia}<span class="dur">{_dur(v["duration"])}</span></div>'
+            f'<div class="nd"><div class="kenh">{e(v["kenh"])}{fan}</div>'
+            f'<a class="cap" href="{v["url"]}" target="_blank">{e(v["caption"][:110] or "(không caption)")}</a>'
+            f'<div class="vi">{e(v.get("vi") or "")}</div>'
+            f'<div class="so"><span class="vel">⚡ {ct._so(v["toc_do"])} tim/giờ</span><span class="pill">❤ {ct._so(v["likes"])}</span>'
+            f'{f"<span class=pill>{xt}</span>" if xt else ""}<span class="pill">↗ {v["share_rate"]:.0%}</span>'
+            f'<span class="pill">{ngay_dang} · {_gio_txt(v["tuoi_gio"])}</span>{moi}</div>{nguon}'
+            f'<div class="yt {cls}">{tt}</div>'
+            f'<div class="nut"><a class="btn" href="{v["url"]}" target="_blank">▶ Mở Douyin</a>'
+            f'<a class="btn phu" href="https://www.youtube.com/results?search_query={q}" target="_blank">🔍 Tìm trên YouTube</a></div>'
+            f'</div></article>')
     return "".join(rows)
 
 
@@ -610,54 +619,44 @@ def _dur(s: float) -> str:
 
 
 CHIP_MAC_DINH = [(0, 99999, "Tất cả"), (0, 60, "< 1 phút"), (60, 180, "1–3 phút"), (180, 600, "3–10 phút"), (600, 99999, "> 10 phút")]
+COT_SX = [("vel", "⚡ Tim/giờ"), ("like", "❤ Tim"), ("dur", "⏱ Thời lượng"), ("x", "Like/fan"), ("share", "↗ Share"),
+          ("tuoi", "🆕 Mới nhất"), ("yt", "🟢 Chưa reup")]
 
 
 def _bang_dy(id_: str, ds: list[dict], cot_x: str, ten_x: str, sx: str = "vel", chips=None) -> str:
-    """Bảng video Douyin: bấm tiêu đề cột để sắp xếp, nút để lọc thời lượng. sx = cột xếp mặc định."""
+    """Danh sách thẻ video Douyin + thanh nút sắp xếp / lọc thời lượng. sx = kiểu xếp mặc định."""
     if not ds:
-        return "<p>Chưa có video nào qua bộ lọc.</p>"
+        return '<p class="trong">Chưa có video nào qua bộ lọc.</p>'
+    e = ct.html.escape
     chips = chips or CHIP_MAC_DINH
-    nut = "".join(f'<button data-min="{a}" data-max="{b}"{" class=on" if i == 0 else ""}>{ct.html.escape(t)}</button>'
-                  for i, (a, b, t) in enumerate(chips))
-    cot = [("dur", "Thời lượng", ""), ("vel", "Like/giờ", ""), ("like", "Tim", ""), ("x", ten_x, ""),
-           ("share", "Share", ""), ("tuoi", "Đăng", "1"), ("yt", "YouTube VN", "1")]
-    th = "".join(f'<th data-k="{k}"{f" data-tang={t}" if t else ""}{" class=dang" if k == sx else ""}>'
-                 f'{ct.html.escape(n)}{" ▼" if k == sx else ""}</th>' for k, n, t in cot)
-    return (f'<div class="loc" data-bang="{id_}">Thời lượng: {nut} <small class="dem"></small></div>'
-            f'<table class="sx" id="{id_}" data-sx="{sx}"><thead><tr><th></th><th>Video</th>{th}</tr></thead>'
-            f'<tbody>{_dy_rows(ds, cot_x)}</tbody></table>')
+    tang = {"tuoi", "yt"}                     # các cột xếp tăng dần mặc định (mới nhất, ít bản reup nhất)
+    nut_sx = "".join(f'<button class="chip{" on" if k == sx else ""}" data-k="{k}"{" data-tang=1" if k in tang else ""}>'
+                     f'{e(ten_x if k == "x" else n)}</button>' for k, n in COT_SX)
+    nut_loc = "".join(f'<button class="chip{" on" if i == 0 else ""}" data-min="{a}" data-max="{b}">{e(t)}</button>'
+                      for i, (a, b, t) in enumerate(chips))
+    return (f'<div class="dk" data-list="{id_}"><div class="hang"><span class="nhan">Sắp xếp</span>{nut_sx}</div>'
+            f'<div class="hang loc"><span class="nhan">Thời lượng</span>{nut_loc}</div>'
+            f'<div class="dem"></div></div><div class="list" id="{id_}" data-sx="{sx}">{_dy_rows(ds, cot_x)}</div>')
 
 
 JS = """<script>
-document.querySelectorAll('table.sx').forEach(t=>{
-  const tb=t.tBodies[0];
-  t.querySelectorAll('th[data-k]').forEach(th=>th.onclick=()=>{
-    const k=th.dataset.k, tang=th.classList.contains('dang')? !th._tang : !!th.dataset.tang;
-    t.querySelectorAll('th[data-k]').forEach(x=>{x.classList.remove('dang');x.textContent=x.textContent.replace(/ [▲▼]$/,'')});
-    th.classList.add('dang'); th._tang=tang; th.textContent+=tang?' ▲':' ▼';
-    [...tb.rows].sort((a,b)=>(parseFloat(a.dataset[k])-parseFloat(b.dataset[k]))*(tang?1:-1)).forEach(r=>tb.appendChild(r));
-  });
-  const k0=t.dataset.sx||'vel';[...tb.rows].sort((a,b)=>b.dataset[k0]-a.dataset[k0]).forEach(r=>tb.appendChild(r));
+{
+document.querySelectorAll('.dk').forEach(dk=>{
+  const list=document.getElementById(dk.dataset.list), dem=dk.querySelector('.dem');
+  const sxs=[...dk.querySelectorAll('.hang:not(.loc) .chip')], locs=[...dk.querySelectorAll('.loc .chip')];
+  let cur=list.dataset.sx||'vel', tang=false;
+  const sort=()=>{[...list.children].sort((a,b)=>(parseFloat(a.dataset[cur])-parseFloat(b.dataset[cur]))*(tang?1:-1)).forEach(c=>list.appendChild(c));
+    sxs.forEach(b=>{b.classList.toggle('on',b.dataset.k===cur);b.textContent=b.textContent.replace(/ [▲▼]$/,'')+(b.dataset.k===cur?(tang?' ▲':' ▼'):'')})};
+  sxs.forEach(b=>b.onclick=()=>{if(b.dataset.k===cur)tang=!tang;else{cur=b.dataset.k;tang=!!b.dataset.tang}sort()});
+  const loc=b=>{let n=0;[...list.children].forEach(c=>{const d=+c.dataset.dur,ok=d>=+b.dataset.min&&d<+b.dataset.max;c.hidden=!ok;n+=ok});
+    locs.forEach(x=>x.classList.toggle('on',x===b));dem.textContent=n+' video'};
+  locs.forEach(b=>b.onclick=()=>loc(b));
+  tang=!!(sxs.find(b=>b.dataset.k===cur)||{dataset:{}}).dataset.tang; sort(); loc(locs[0]);
 });
-document.querySelectorAll('.loc').forEach(box=>{
-  const t=document.getElementById(box.dataset.bang), dem=box.querySelector('.dem');
-  const ap=(b)=>{let n=0;[...t.tBodies[0].rows].forEach(r=>{const d=+r.dataset.dur,ok=d>=+b.dataset.min&&d<+b.dataset.max;r.style.display=ok?'':'none';n+=ok});dem.textContent=n+' video'};
-  box.querySelectorAll('button').forEach(b=>b.onclick=()=>{box.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');ap(b)});
-  ap(box.querySelector('button.on'));
-});
+}
 </script>"""
 
-
-CSS = """<style>body{font-family:-apple-system,sans-serif;margin:0;padding:18px max(3vw,12px);background:#111;color:#eee}
-a{color:#8cf}h1{font-size:26px;margin:4px 0 12px}h2{font-size:20px;margin:0 0 8px}
-table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #333;padding:7px;vertical-align:top;text-align:left}
-td img{width:110px;border-radius:6px}.x{font-weight:bold;white-space:nowrap;color:#fc3}small{color:#aaa}
-.n{white-space:nowrap}.vel{color:#7e7;font-weight:bold}th[data-k]{cursor:pointer;user-select:none;color:#8cf}
-th.dang{color:#fc3}.loc{margin:8px 0 10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.loc button{background:#2a2a2a;color:#ddd;border:1px solid #444;border-radius:14px;padding:6px 12px;cursor:pointer;min-height:36px}
-.loc button.on{background:#fc3;color:#111;border-color:#fc3}.scroll{overflow-x:auto}
-.box{background:#1d1d1d;padding:14px 16px;border-radius:10px;margin-bottom:18px}nav a{margin-right:16px}
-.tag{display:inline-block;background:#2a2a2a;border-radius:10px;padding:2px 8px;margin:2px;font-size:13px}</style>"""
+CSS = ct.CSS
 
 
 def mo_file(path: Path) -> None:
