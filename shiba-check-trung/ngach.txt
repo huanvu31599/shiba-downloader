@@ -1,0 +1,7 @@
+# Ngách nội dung của kênh — mỗi dòng 1 ngách (viết tiếng Việt).
+# Dùng để: lọc bảng hot Douyin (chỉ giữ chủ đề hợp ngách) + tự tạo từ khoá tìm Douyin.
+đời thường
+mẹ và bé
+hài hước
+lớp học / trường học
+động vật

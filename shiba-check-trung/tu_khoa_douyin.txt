@@ -1,8 +1,6 @@
-# Từ khoá để tool TỰ TÌM video lạ trên Douyin (chế độ Khám phá) — mỗi dòng 1 từ khoá.
-# Viết tiếng Trung hoặc tiếng Việt đều được (tiếng Việt sẽ được Gemini dịch sang tiếng Trung).
-# Từ khoá YouTube VN đang lên + bảng hot search Douyin cũng được tự thêm.
+# Từ khoá RIÊNG muốn tìm trên Douyin (ngoài từ khoá tool tự tạo theo ngach.txt) — mỗi dòng 1 từ khoá.
+# Viết tiếng Trung hoặc tiếng Việt (tiếng Việt sẽ được Gemini dịch sang tiếng Trung).
 # Ví dụ (bỏ dấu # để dùng):
 # 婆媳
 # 萌娃
-# mẹ chồng nàng dâu
-# em bé dễ thương
+# mèo con dễ thương

@@ -131,23 +131,68 @@ def _co_han(s: str) -> bool:
     return any("一" <= c <= "鿿" for c in s)
 
 
+NGACH = TOOL_DIR / "ngach.txt"
+NGACH_MAC_DINH = "đời thường, mẹ và bé, hài hước, lớp học / trường học, động vật"
+
+
+def doc_ngach() -> str:
+    """Ngách nội dung của kênh (ngach.txt, mỗi dòng 1 ngách) — dùng để lọc bảng hot và tạo từ khoá."""
+    d = doc_dong(NGACH)
+    return ", ".join(d) if d else NGACH_MAC_DINH
+
+
 def tu_khoa_kham_pha(kw_youtube: list[dict], so_tu: int) -> list[str]:
-    """Từ khoá tìm Douyin = tu_khoa_douyin.txt (Trung hoặc Việt) + từ khoá YouTube VN đang lên.
-    Từ khoá tiếng Việt được Gemini dịch sang cách người Trung hay tìm trên Douyin."""
+    """Từ khoá tìm Douyin, theo thứ tự ưu tiên:
+    1. tu_khoa_douyin.txt (tiếng Trung giữ nguyên, tiếng Việt được dịch)
+    2. từ khoá YouTube VN đang lên (dịch sang Trung)
+    3. từ khoá Gemini tự tạo theo ngách trong ngach.txt
+    Một lần gọi Gemini cho cả dịch lẫn tạo từ khoá."""
     tu_file = doc_dong(TU_KHOA_DY)
     zh = [t for t in tu_file if _co_han(t)]
-    vi = [t for t in tu_file if not _co_han(t)] + [k["tu"] for k in kw_youtube[:8]]
-    vi = list(dict.fromkeys(vi))
-    if vi:
-        out = ct.goi_gemini_json(
-            "Dịch các từ khoá tiếng Việt sau (chủ đề video ngắn) sang từ khoá tiếng Trung giản thể NGẮN (2-6 chữ) "
-            "mà người dùng Douyin hay gõ để tìm đúng loại video đó. Trả JSON: {\"zh\": [...]} đúng thứ tự.\n"
-            + "\n".join(f"{i+1}. {t}" for i, t in enumerate(vi)))
-        if out and isinstance(out.get("zh"), list):
-            zh += [z for z in out["zh"] if isinstance(z, str) and z.strip()]
-        elif vi:
-            log("  (không dịch được từ khoá tiếng Việt → chỉ dùng từ khoá tiếng Trung)")
+    vi = list(dict.fromkeys([t for t in tu_file if not _co_han(t)] + [k["tu"] for k in kw_youtube[:8]]))
+    ngach = doc_ngach()
+    out = ct.goi_gemini_json(
+        "Bạn giúp tìm video ngắn trên Douyin để reup cho kênh YouTube Việt Nam.\n"
+        f"Ngách của kênh: {ngach}.\n"
+        "1) Dịch các từ khoá tiếng Việt dưới đây sang từ khoá tiếng Trung giản thể NGẮN (2-6 chữ) mà người dùng "
+        "Douyin hay gõ để tìm đúng loại video đó (đúng thứ tự, trả vào \"zh\").\n"
+        "2) Tạo thêm 12 từ khoá tiếng Trung giản thể NGẮN, đa dạng, phủ đều các ngách trên, kiểu nội dung đang hay "
+        "viral trên Douyin (tình huống, cảm xúc, bất ngờ), trả vào \"ngach\".\n"
+        'Trả JSON: {"zh": [...], "ngach": [...]}\n\nTừ khoá tiếng Việt:\n'
+        + ("\n".join(f"{i+1}. {t}" for i, t in enumerate(vi)) or "(không có)"))
+    if out:
+        zh += [z for z in out.get("zh") or [] if isinstance(z, str) and z.strip()]
+        zh += [z for z in out.get("ngach") or [] if isinstance(z, str) and z.strip()]
+    else:
+        log("  (không gọi được Gemini → chỉ dùng từ khoá tiếng Trung trong tu_khoa_douyin.txt)")
     return list(dict.fromkeys(z.strip() for z in zh))[:so_tu]
+
+
+def loc_hot_theo_ngach(hot: list[dict], so: int) -> list[dict]:
+    """Bảng hot Douyin toàn tin tức / người nổi tiếng → Gemini chỉ giữ chủ đề hợp ngách và reup được."""
+    if not hot:
+        return []
+    ngach = doc_ngach()
+    out = ct.goi_gemini_json(
+        f"Kênh YouTube Việt Nam reup video ngắn Douyin, ngách: {ngach}.\n"
+        "Dưới đây là các chủ đề trên bảng hot search Douyin. Chỉ GIỮ chủ đề mà khi tìm sẽ ra video hợp ngách trên "
+        "và reup được: chuyện đời thường, gia đình, em bé, học sinh, động vật, tình huống hài/cảm động của người thường. "
+        "BỎ: tin thời sự, chính trị, thiên tai, tai nạn, kinh tế, thể thao chuyên nghiệp, phim/show, ca sĩ, diễn viên, "
+        "người nổi tiếng, game, quảng cáo nhãn hàng, sự kiện chỉ người Trung Quốc mới hiểu.\n"
+        'Trả JSON: {"giu": [số thứ tự các chủ đề giữ lại, xếp từ hợp nhất]}\n\n'
+        + "\n".join(f"{i+1}. {h['word']}" for i, h in enumerate(hot)))
+    if not out or not isinstance(out.get("giu"), list):
+        log("    (không lọc được bằng Gemini → bỏ qua bảng hot để tránh lẫn tin tức)")
+        return []
+    giu = []
+    for i in out["giu"]:
+        try:
+            h = hot[int(i) - 1]
+        except (ValueError, TypeError, IndexError):
+            continue
+        if h not in giu:
+            giu.append(h)
+    return giu[:so]
 
 
 def _tim_aweme(obj, out: dict) -> None:
@@ -232,9 +277,11 @@ def quet_kham_pha(tu_khoas: list[str], so_hot: int, so_moi_tu: int, hien_chrome:
                     log("• Đọc bảng hot search Douyin...")
                     hot: list = []
                     mo("https://www.douyin.com/hot", 0, hot)
-                    hot = sorted({h["word"]: h for h in hot}.values(), key=lambda h: -h["hot"])[:so_hot]
+                    hot = sorted({h["word"]: h for h in hot}.values(), key=lambda h: -h["hot"])[:50]
                     if hot:
-                        log("    " + " · ".join(h["word"] for h in hot))
+                        log(f"    {len(hot)} chủ đề hot → lọc theo ngách ({doc_ngach()})...")
+                        hot = loc_hot_theo_ngach(hot, so_hot)
+                        log("    giữ: " + (" · ".join(h["word"] for h in hot) or "(không chủ đề nào hợp ngách)"))
                         if hot_ra is not None:
                             hot_ra += [h["word"] for h in hot]
                     else:

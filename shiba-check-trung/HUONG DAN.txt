@@ -34,9 +34,12 @@ LỖI HAY GẶP
 TÌM VIDEO VIRAL — 2 tool riêng
 
 1) TIM DOUYIN.command — tự tìm video đang nổ trên Douyin (không cần danh sách kênh)
-   Nguồn:  • Top thịnh hành Douyin (bảng hot search 抖音热榜): 10 chủ đề hot nhất, mở từng chủ đề lấy video
+   Nguồn:  • Top thịnh hành Douyin (bảng hot search 抖音热榜): đọc ~50 chủ đề hot, Gemini CHỈ GIỮ chủ đề hợp ngách
+             trong ngach.txt (bỏ tin tức, người nổi tiếng, thể thao, phim...), lấy tối đa 10 chủ đề
            • Từ khoá của bạn trong tu_khoa_douyin.txt (Trung hoặc Việt, tiếng Việt tự dịch sang Trung)
            • Từ khoá YouTube VN đang lên (từ lần chạy TIM YOUTUBE gần nhất)
+           • Từ khoá Gemini tự tạo theo ngách trong ngach.txt
+   Ngách:  sửa ngach.txt (mặc định: đời thường, mẹ và bé, hài hước, lớp học, động vật).
    Lọc:    ≤ 3 phút · đăng trong 30 ngày · ≥ 1.000 tim
    Xếp:    theo tốc độ (tim/giờ) — hoặc theo tổng tim: thêm --xep tim
    Sau đó check YouTube VN (chỉ bằng chữ) cho 8 video đầu bảng → mục 🎯 Cơ hội = nóng + chưa ai reup.
