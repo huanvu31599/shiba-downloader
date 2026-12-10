@@ -47,13 +47,17 @@ def chips(max_phut: float):
     return vr.CHIP_MAC_DINH
 
 
+def loai_html(k: dict) -> str:
+    return f' <span class="loai">{ct.html.escape(k["the_loai"])}</span>' if k.get("the_loai") else ""
+
+
 def bao_cao(ds: list[dict], tong: int, goi_y: list[dict], nguon: dict, a) -> "vr.Path":
     e = ct.html.escape
     sx = "like" if a.xep == "tim" else "vel"
     co_hoi = sorted([v for v in ds if "matches" in v and not v["matches"]],
                     key=lambda v: -(v["likes"] if a.xep == "tim" else v["toc_do"]))
     gy = "".join(
-        f'<li><b>{e(k["ten"])}</b><br><small>{ct._so(k["fan"])} fan · {k["so"]} video nóng · '
+        f'<li><b>{e(k["ten"])}</b>{loai_html(k)}<br><small>{ct._so(k["fan"])} fan · {k["so"]} video nóng · '
         f'nhanh nhất {ct._so(k["toc_do"])} tim/giờ</small><div class="nut">'
         f'<a class="btn phu" href="{e(k["url"])}" target="_blank">Mở kênh</a></div></li>' for k in goi_y
     ) or '<li class="mute">Chưa có</li>'
@@ -94,6 +98,7 @@ def chay(a) -> "vr.Path":
     log(f"• {len(ds)}/{len(vids)} video qua bộ lọc (≤{a.max_phut:g} phút, {a.ngay} ngày, ≥{a.min_tim} tim)")
     if a.check_top and ds:
         vr.check_top(con, ds, a.check_top)
+    vr.phan_loai_kenh(con, ds)
     goi_y = vr.goi_y_kenh(ds, vr.kenh_douyin())
     path = bao_cao(ds, len(vids), goi_y, {"hot": hot_words, "tu": tus}, a)
     vr.luu_json("douyin_moi_nhat.json", {

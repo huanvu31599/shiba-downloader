@@ -133,6 +133,7 @@ textarea{min-height:150px;font-family:ui-monospace,Menlo,monospace;font-size:14p
 .bia img{width:100%;height:100%;object-fit:cover;display:block}
 .dur{position:absolute;right:6px;bottom:6px;background:#000c;color:var(--y);font-weight:800;font-size:13px;padding:1px 7px;border-radius:6px}
 .kenh{font-size:13px;color:var(--mute)}
+.loai{display:inline-block;background:#2a2400;color:var(--y);border:1px solid #5c4d00;border-radius:999px;padding:0 8px;font-size:12px;font-weight:700;margin-left:4px}
 .cap{display:block;color:var(--ink);font-weight:700;text-decoration:none;line-height:1.35;margin:2px 0}
 .cap:hover{color:var(--y)}.vi{color:var(--mute);font-size:14px}
 .so{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
@@ -176,7 +177,7 @@ $$("input[id],select[id]").forEach(el=>{const v=store.get("f_"+el.id);if(v!=null
 const COT=[["vel","⚡ Tim/giờ"],["like","❤ Tim"],["dur","⏱ Thời lượng"],["lf","Like/fan"],["share","↗ Share"],["moi","🆕 Mới nhất"],["yt","🟢 Chưa reup"]];
 const TANG={moi:1,yt:1};
 const KEY={vel:v=>v.toc_do,like:v=>v.likes,dur:v=>v.duration,lf:v=>v.x_fan||0,share:v=>v.share_rate,moi:v=>v.tuoi_gio,yt:v=>v.yt??99};
-let DY=null, st={k:store.get("sx",null),tang:store.get("tang",false),loc:store.get("loc",0),chiCH:false};
+let DY=null, st={k:store.get("sx",null),tang:store.get("tang",false),loc:store.get("loc",0),chiCH:false,tl:store.get("tl","")};
 const chips=mp=>mp<=3?[[0,1e9,"Tất cả"],[0,30,"< 30 giây"],[30,60,"30 giây–1 phút"],[60,120,"1–2 phút"],[120,1e9,"2–3 phút"]]
   :[[0,1e9,"Tất cả"],[0,60,"< 1 phút"],[60,180,"1–3 phút"],[180,600,"3–10 phút"],[600,1e9,"> 10 phút"]];
 const card=v=>{const n=v.yt,cls=n==null?"chua":n===0?"ok":n<=2?"warn":"bad";
@@ -185,7 +186,7 @@ const card=v=>{const n=v.yt,cls=n==null?"chua":n===0?"ok":n<=2?"warn":"bad";
   const q=encodeURIComponent(v.vi||(v.caption||"").slice(0,40));
   const img=v.cover_url?`<img src="/anh?u=${encodeURIComponent(v.cover_url)}" loading="lazy" alt="" onerror="this.remove()">`:"";
   return `<article class="card"><div class="bia">${img}<span class="dur">${dur(v.duration)}</span></div><div>
-  <div class="kenh">${esc(v.kenh)}${v.followers?" · "+so(v.followers)+" fan":""}</div>
+  <div class="kenh">${esc(v.kenh)}${v.followers?" · "+so(v.followers)+" fan":""}${v.the_loai?` <span class="loai">${esc(v.the_loai)}</span>`:""}</div>
   <a class="cap" href="${esc(v.url)}" target="_blank">${esc((v.caption||"(không caption)").slice(0,110))}</a>
   <div class="vi">${esc(v.vi||"")}</div>
   <div class="so"><span class="vel">⚡ ${so(v.toc_do)} tim/giờ</span><span class="pill">❤ ${so(v.likes)}</span>
@@ -203,7 +204,9 @@ function veDouyin(){
   if(!st.k)st.k=q.xep==="tim"?"like":"vel";
   if(st.loc>=CH.length)st.loc=0;
   const [lo,hi]=CH[st.loc];
-  let ds=(st.chiCH?ch:DY.videos).filter(v=>v.duration>=lo&&v.duration<hi);
+  const loais=[...new Set(DY.videos.map(v=>v.the_loai).filter(Boolean))];
+  if(st.tl&&!loais.includes(st.tl))st.tl="";
+  let ds=(st.chiCH?ch:DY.videos).filter(v=>v.duration>=lo&&v.duration<hi&&(!st.tl||v.the_loai===st.tl));
   const f=KEY[st.k]; ds=[...ds].sort((a,b)=>(f(a)-f(b))*(st.tang?1:-1));
   const loi=(DY.loi||[]).length?`<div class="box loi"><h2>⚠️ Lỗi trong lần chạy</h2><ul>${DY.loi.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:"";
   box.innerHTML=`${loi}<div class="box"><div class="tom"><span><b>${ch.length}</b> cơ hội (chưa ai reup)</span>
@@ -215,15 +218,17 @@ function veDouyin(){
    <button class="chip ${st.chiCH?"":"on"}" data-ch="0">Tất cả video</button><button class="chip ${st.chiCH?"on":""}" data-ch="1">🎯 Chỉ cơ hội (${ch.length})</button></div>
    <div class="hang"><span class="nhan">Sắp xếp</span>${COT.map(([k,t])=>`<button class="chip ${k===st.k?"on":""}" data-k="${k}">${t}${k===st.k?(st.tang?" ▲":" ▼"):""}</button>`).join("")}</div>
    <div class="hang"><span class="nhan">Thời lượng</span>${CH.map((c,i)=>`<button class="chip ${i===st.loc?"on":""}" data-loc="${i}">${c[2]}</button>`).join("")}</div>
+   ${loais.length?`<div class="hang"><span class="nhan">Thể loại</span><button class="chip ${st.tl?"":"on"}" data-tl="">Tất cả</button>${loais.map(t=>`<button class="chip ${t===st.tl?"on":""}" data-tl="${esc(t)}">${esc(t)} (${DY.videos.filter(v=>v.the_loai===t).length})</button>`).join("")}</div>`:""}
    <small>${ds.length} video</small></div>
   <div class="list">${ds.map(card).join("")||'<div class="trong">Không có video ở bộ lọc này</div>'}</div>
-  <div class="box"><h2>Kênh lạ nên theo dõi thêm</h2>${(DY.goi_y||[]).map(k=>`<div class="kw"><div><b>${esc(k.ten)}</b><br><small>${so(k.fan)} fan · ${k.so} video nóng · nhanh nhất ${so(k.toc_do)} tim/giờ</small></div><a class="btn phu" href="${esc(k.url)}" target="_blank">Mở kênh</a></div>`).join("")||'<small>Chưa có</small>'}</div>`;
+  <div class="box"><h2>Kênh lạ nên theo dõi thêm</h2>${(DY.goi_y||[]).map(k=>`<div class="kw"><div><b>${esc(k.ten)}</b>${k.the_loai?` <span class="loai">${esc(k.the_loai)}</span>`:""}<br><small>${so(k.fan)} fan · ${k.so} video nóng · nhanh nhất ${so(k.toc_do)} tim/giờ</small></div><a class="btn phu" href="${esc(k.url)}" target="_blank">Mở kênh</a></div>`).join("")||'<small>Chưa có</small>'}</div>`;
   const y=scrollY; requestAnimationFrame(()=>scrollTo(0,y));
 }
 $("#kq-douyin").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;
   if(b.dataset.k){if(b.dataset.k===st.k)st.tang=!st.tang;else{st.k=b.dataset.k;st.tang=!!TANG[st.k]}}
   if(b.dataset.loc!=null)st.loc=+b.dataset.loc;
   if(b.dataset.ch!=null)st.chiCH=b.dataset.ch==="1";
+  if(b.dataset.tl!=null){st.tl=b.dataset.tl;store.set("tl",st.tl)}
   store.set("sx",st.k);store.set("tang",st.tang);store.set("loc",st.loc);veDouyin()});
 
 /* ── YouTube: kết quả ── */

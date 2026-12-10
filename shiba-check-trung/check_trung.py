@@ -371,6 +371,7 @@ header.top small{color:#3a3200}
 .bia img{width:100%;height:100%;object-fit:cover}
 .dur{position:absolute;right:6px;bottom:6px;background:#000c;color:var(--y);font-weight:700;font-size:13px;padding:1px 7px;border-radius:6px}
 .kenh{font-size:13px;color:var(--mute)}
+.loai{display:inline-block;background:#2a2400;color:var(--y);border:1px solid #5c4d00;border-radius:999px;padding:0 8px;font-size:12px;font-weight:700;margin-left:4px}
 .cap{display:block;color:var(--ink);font-weight:600;text-decoration:none;line-height:1.35;margin:2px 0}
 .cap:hover{color:var(--y)}.vi{color:var(--mute);font-size:14px}
 .so{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}

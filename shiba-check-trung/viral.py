@@ -40,6 +40,7 @@ def vdb() -> sqlite3.Connection:
     CREATE TABLE IF NOT EXISTS yt_video(id TEXT PRIMARY KEY, channel TEXT, channel_id TEXT, title TEXT,
         published INT, first_seen INT, duration REAL, is_short INT);
     CREATE TABLE IF NOT EXISTS yt_snap(id TEXT, ts INT, views INT);
+    CREATE TABLE IF NOT EXISTS kenh_the_loai(sec_uid TEXT PRIMARY KEY, ten TEXT, the_loai TEXT, ts INT);
     """)
     return con
 
@@ -348,12 +349,53 @@ def goi_y_kenh(vids: list[dict], da_theo_doi: list[dict]) -> list[dict]:
         if not v.get("sec_uid") or v["sec_uid"] in biet:
             continue
         k = kenh.setdefault(v["sec_uid"], {"ten": v["author"], "fan": v["followers"], "so": 0, "like": 0,
-                                            "toc_do": 0, "url": f"https://www.douyin.com/user/{v['sec_uid']}"})
+                                            "toc_do": 0, "url": f"https://www.douyin.com/user/{v['sec_uid']}",
+                                            "sec_uid": v["sec_uid"], "the_loai": v.get("the_loai") or ""})
         k["so"] += 1
         k["like"] += v["likes"]
         k["toc_do"] = max(k["toc_do"], v["toc_do"])
     out = [k for k in kenh.values() if k["so"] >= 2 or k["toc_do"] >= 2000]
     return sorted(out, key=lambda k: (-k["so"], -k["toc_do"]))[:20]
+
+
+def the_loai_ds() -> list[str]:
+    """Các thể loại để gắn cho kênh = ngách trong ngach.txt + "Khác"."""
+    ds = doc_dong(NGACH) or [x.strip() for x in NGACH_MAC_DINH.split(",")]
+    return [x[:1].upper() + x[1:] for x in ds] + ["Khác"]
+
+
+def phan_loai_kenh(con, vids: list[dict]) -> None:
+    """Gắn v["the_loai"] cho từng video theo KÊNH của nó.
+    Kênh đã phân loại trong 30 ngày → dùng lại (viral.db); kênh mới → 1 lần gọi Gemini cho cả lô,
+    dựa trên tên kênh + vài caption của kênh đó."""
+    loai = the_loai_ds()
+    kenh: dict[str, dict] = {}
+    for v in vids:
+        if v.get("sec_uid"):
+            k = kenh.setdefault(v["sec_uid"], {"ten": v["author"], "cap": []})
+            if v["caption"] and len(k["cap"]) < 3:
+                k["cap"].append(v["caption"][:60])
+    da = {}
+    for uid in kenh:
+        r = con.execute("SELECT the_loai, ts FROM kenh_the_loai WHERE sec_uid=?", (uid,)).fetchone()
+        if r and NOW - r[1] < 30 * 86400 and r[0] in loai:
+            da[uid] = r[0]
+    moi = [u for u in kenh if u not in da]
+    for i in range(0, len(moi), 80):                      # mỗi lần gọi tối đa 80 kênh
+        lo = moi[i:i + 80]
+        out = ct.goi_gemini_json(
+            "Phân loại kênh Douyin theo thể loại nội dung, dựa trên tên kênh và vài caption video.\n"
+            f"Chỉ được chọn 1 trong các thể loại: {', '.join(loai)}. Không hợp cái nào thì chọn \"Khác\".\n"
+            'Trả JSON: {"the_loai": ["...", ...]} đúng thứ tự, đủ số lượng.\n\n'
+            + "\n".join(f"{j+1}. {kenh[u]['ten']} — " + " | ".join(kenh[u]["cap"]) for j, u in enumerate(lo)))
+        kq = (out or {}).get("the_loai") or []
+        for u, t in zip(lo, kq):
+            t = next((x for x in loai if isinstance(t, str) and x.lower() == t.strip().lower()), "Khác")
+            da[u] = t
+            con.execute("INSERT OR REPLACE INTO kenh_the_loai VALUES(?,?,?,?)", (u, kenh[u]["ten"], t, int(NOW)))
+    con.commit()
+    for v in vids:
+        v["the_loai"] = da.get(v.get("sec_uid"), "")
 
 
 # ═════════════════════════ YOUTUBE VN ═════════════════════════
@@ -589,6 +631,7 @@ def _dy_rows(ds: list[dict], cot_x: str) -> str:
         moi = f'<span class="pill">📈 +{ct._so(v["toc_do_moi"])}/giờ gần đây</span>' if v.get("toc_do_moi") else ""
         nguon = f'<div class="nguon">🔎 {e(" · ".join(v["nguon"][:3]))}</div>' if v.get("nguon") else ""
         fan = f' · {ct._so(v["followers"])} fan' if v.get("followers") else ""
+        loai = f' <span class="loai">{e(v["the_loai"])}</span>' if v.get("the_loai") else ""
         if cot_x == "x":
             xv, xt = v["x"], f'{_lua(v["x"])} x{v["x"]}'
         else:
@@ -602,7 +645,8 @@ def _dy_rows(ds: list[dict], cot_x: str) -> str:
             f'<article class="card" data-dur="{v["duration"]:.0f}" data-vel="{v["toc_do"]:.0f}" data-like="{v["likes"]}" '
             f'data-x="{xv}" data-share="{v["share_rate"]:.3f}" data-tuoi="{v["tuoi_gio"]:.0f}" data-yt="{yt_rank}">'
             f'<div class="bia">{bia}<span class="dur">{_dur(v["duration"])}</span></div>'
-            f'<div class="nd"><div class="kenh">{e(v["kenh"])}{fan}</div>'
+            f'<div class="nd"><div class="kenh">{e(v["kenh"])}{fan}'
+            f'{loai}</div>'
             f'<a class="cap" href="{v["url"]}" target="_blank">{e(v["caption"][:110] or "(không caption)")}</a>'
             f'<div class="vi">{e(v.get("vi") or "")}</div>'
             f'<div class="so"><span class="vel">⚡ {ct._so(v["toc_do"])} tim/giờ</span><span class="pill">❤ {ct._so(v["likes"])}</span>'
@@ -682,7 +726,7 @@ def luu_json(ten: str, data: dict) -> Path:
 
 def video_json(v: dict) -> dict:
     m = (v.get("matches") or [None])[0] if "matches" in v else None
-    return {k: v.get(k) for k in ("id", "kenh", "followers", "caption", "vi", "url", "cover_url", "duration", "toc_do",
+    return {k: v.get(k) for k in ("id", "kenh", "the_loai", "sec_uid", "followers", "caption", "vi", "url", "cover_url", "duration", "toc_do",
                                    "toc_do_moi", "likes", "x_fan", "share_rate", "save_rate", "tuoi_gio", "time", "nguon")} | {
         "yt": len(v["matches"]) if "matches" in v else None,
         "yt_top": {"url": m.get("url"), "channel": m.get("channel"), "views": m.get("views")} if m else None}
