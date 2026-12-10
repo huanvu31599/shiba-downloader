@@ -61,6 +61,7 @@ textarea{min-height:150px;font-family:ui-monospace,Menlo,monospace;font-size:14p
       <label>Số từ khoá<input type="number" id="d_so_tu_khoa" value="10" min="0" max="40"></label>
       <label>Số chủ đề hot<input type="number" id="d_so_hot" value="10" min="0" max="30"></label>
       <label>Check YouTube (video đầu)<input type="number" id="d_check_top" value="8" min="0" max="30"></label>
+      <label class="chk"><input type="checkbox" id="d_giu_ai"> Giữ lại video AI</label>
       <label class="chk"><input type="checkbox" id="d_hien_chrome"> Hiện cửa sổ Chrome</label>
     </div>
     <div class="hanhdong">
@@ -186,7 +187,7 @@ const card=v=>{const n=v.yt,cls=n==null?"chua":n===0?"ok":n<=2?"warn":"bad";
   const q=encodeURIComponent(v.vi||(v.caption||"").slice(0,40));
   const img=v.cover_url?`<img src="/anh?u=${encodeURIComponent(v.cover_url)}" loading="lazy" alt="" onerror="this.remove()">`:"";
   return `<article class="card"><div class="bia">${img}<span class="dur">${dur(v.duration)}</span></div><div>
-  <div class="kenh">${esc(v.kenh)}${v.followers?" · "+so(v.followers)+" fan":""}${v.the_loai?` <span class="loai">${esc(v.the_loai)}</span>`:""}</div>
+  <div class="kenh">${esc(v.kenh)}${v.followers?" · "+so(v.followers)+" fan":""}${v.the_loai?` <span class="loai">${esc(v.the_loai)}</span>`:""}${v.ai?` <span class="loai" style="color:#ff5c5c;border-color:#5c1f1f;background:#2a0f0f" title="${esc(v.ai)}">AI</span>`:""}</div>
   <a class="cap" href="${esc(v.url)}" target="_blank">${esc((v.caption||"(không caption)").slice(0,110))}</a>
   <div class="vi">${esc(v.vi||"")}</div>
   <div class="so"><span class="vel">⚡ ${so(v.toc_do)} tim/giờ</span><span class="pill">❤ ${so(v.likes)}</span>
@@ -210,7 +211,7 @@ function veDouyin(){
   const f=KEY[st.k]; ds=[...ds].sort((a,b)=>(f(a)-f(b))*(st.tang?1:-1));
   const loi=(DY.loi||[]).length?`<div class="box loi"><h2>⚠️ Lỗi trong lần chạy</h2><ul>${DY.loi.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:"";
   box.innerHTML=`${loi}<div class="box"><div class="tom"><span><b>${ch.length}</b> cơ hội (chưa ai reup)</span>
-   <span><b>${DY.videos.length}</b> video qua lọc / ${DY.tong}</span><span class="mute">chạy lúc ${luc(DY.luc)} · ≤ ${q.max_phut} phút · ${q.ngay} ngày · ≥ ${so(q.min_tim)} tim</span></div>
+   <span><b>${DY.videos.length}</b> video qua lọc / ${DY.tong}</span><span class="mute">chạy lúc ${luc(DY.luc)} · ≤ ${q.max_phut} phút · ${q.ngay} ngày · ≥ ${so(q.min_tim)} tim${DY.so_ai?(q.giu_ai?` · có ${DY.so_ai} video AI (đang giữ)`:` · đã bỏ ${DY.so_ai} video AI`):""}</span></div>
    <h3>Top thịnh hành (đã lọc ngách)</h3>${(DY.hot||[]).map(w=>`<span class="tag">🔥 ${esc(w)}</span>`).join("")||'<small>không có</small>'}
    <h3>Từ khoá</h3>${(DY.tu||[]).map(w=>`<span class="tag">${esc(w)}</span>`).join("")||'<small>không có</small>'}
    ${DY.bao_cao?`<div class="hanhdong"><a class="btn phu" href="/ketqua/${encodeURIComponent(DY.bao_cao)}" target="_blank">Mở báo cáo HTML</a></div>`:""}</div>
@@ -253,7 +254,7 @@ const TEN={douyin:"Tìm Douyin",youtube:"Quét YouTube",check:"Check trùng"};
 let dangChay=false, vietTruoc="";
 async function chay(viec){
   const b={viec};
-  if(viec==="douyin")["max_phut","ngay","min_tim","xep","so_tu_khoa","so_hot","check_top","hien_chrome"].forEach(k=>{const el=$("#d_"+k);b[k]=el.type==="checkbox"?el.checked:el.value});
+  if(viec==="douyin")["max_phut","ngay","min_tim","xep","so_tu_khoa","so_hot","check_top","giu_ai","hien_chrome"].forEach(k=>{const el=$("#d_"+k);b[k]=el.type==="checkbox"?el.checked:el.value});
   if(viec==="youtube")b.ngay=$("#y_ngay").value;
   if(viec==="check"){b.link=$("#c_link").value.trim();b.so_video=$("#c_so_video").value;$("#c_baocao").hidden=true}
   const r=await api("/api/chay",b);

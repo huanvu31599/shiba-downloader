@@ -726,7 +726,7 @@ def luu_json(ten: str, data: dict) -> Path:
 
 def video_json(v: dict) -> dict:
     m = (v.get("matches") or [None])[0] if "matches" in v else None
-    return {k: v.get(k) for k in ("id", "kenh", "the_loai", "sec_uid", "followers", "caption", "vi", "url", "cover_url", "duration", "toc_do",
+    return {k: v.get(k) for k in ("id", "kenh", "the_loai", "sec_uid", "ai", "followers", "caption", "vi", "url", "cover_url", "duration", "toc_do",
                                    "toc_do_moi", "likes", "x_fan", "share_rate", "save_rate", "tuoi_gio", "time", "nguon")} | {
         "yt": len(v["matches"]) if "matches" in v else None,
         "yt_top": {"url": m.get("url"), "channel": m.get("channel"), "views": m.get("views")} if m else None}

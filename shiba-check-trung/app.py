@@ -58,6 +58,8 @@ def lenh(viec: str, tham: dict) -> list[str] | None:
                 "--check-top", str(int(float(_so(tham.get("check_top"), 8, 0, 30))))]
         if tham.get("hien_chrome"):
             args.append("--hien-chrome")
+        if tham.get("giu_ai"):
+            args.append("--giu-ai")
         return args
     if viec == "youtube":
         return [py, "-u", str(TOOL / "youtube.py"), "--ngay", str(int(float(_so(tham.get("ngay"), 14, 1, 365))))]

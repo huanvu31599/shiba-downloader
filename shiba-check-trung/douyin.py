@@ -27,9 +27,11 @@ import viral as vr
 log = ct.log
 
 
-def loc(vids: list[dict], max_phut: float, ngay: int, min_tim: int) -> list[dict]:
+def loc(vids: list[dict], max_phut: float, ngay: int, min_tim: int, giu_ai: bool = False) -> list[dict]:
     out = []
     for v in vids:
+        if v.get("ai") and not giu_ai:
+            continue
         if not v["duration"] or v["duration"] > max_phut * 60:
             continue
         if not v["time"] or v["tuoi_gio"] > ngay * 24:
@@ -68,7 +70,7 @@ def bao_cao(ds: list[dict], tong: int, goi_y: list[dict], nguon: dict, a) -> "vr
     page = f"""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tìm Douyin {datetime.now():%d/%m}</title>{vr.CSS}
 <header class="top"><h1>🔥 Tìm Douyin</h1><small>{datetime.now():%H:%M %d/%m/%Y} · ≤ {a.max_phut:g} phút · {a.ngay} ngày ·
-≥ {ct._so(a.min_tim)} tim · xếp theo {"tổng tim" if a.xep == "tim" else "tốc độ"} · {len(ds)}/{tong} video qua bộ lọc</small></header>
+≥ {ct._so(a.min_tim)} tim · xếp theo {"tổng tim" if a.xep == "tim" else "tốc độ"} · {len(ds)}/{tong} video qua bộ lọc{f" · đã bỏ {a.so_ai} video AI" if a.so_ai and not a.giu_ai else ""}</small></header>
 {loi_html}
 <div class="box"><h2>🎯 Cơ hội: {len(co_hoi)} video nóng chưa ai reup</h2>
 {vr._bang_dy("ch", co_hoi, "x_fan", "Like/fan", sx, chips(a.max_phut)) if co_hoi else '<p class="mute">Chưa có (cần video đã check và chưa ai reup).</p>'}</div>
@@ -90,7 +92,11 @@ def chay(a) -> "vr.Path":
     hot_words: list = []
     vids = vr.quet_kham_pha(tus, a.so_hot, a.so_moi_tu, a.hien_chrome, hot_words)
     vr.luu_douyin(con, vids)
-    ds = loc(vids, a.max_phut, a.ngay, a.min_tim)
+    ds = loc(vids, a.max_phut, a.ngay, a.min_tim, a.giu_ai)
+    so_ai = sum(1 for v in vids if v.get("ai"))
+    a.so_ai = so_ai
+    if so_ai:
+        log(f"• {'Giữ lại' if a.giu_ai else 'Bỏ'} {so_ai} video AI")
     key = (lambda v: -v["likes"]) if a.xep == "tim" else (lambda v: -v["toc_do"])
     ds.sort(key=key)
     if not tus and not hot_words:
@@ -103,7 +109,8 @@ def chay(a) -> "vr.Path":
     path = bao_cao(ds, len(vids), goi_y, {"hot": hot_words, "tu": tus}, a)
     vr.luu_json("douyin_moi_nhat.json", {
         "luc": int(vr.NOW), "tong": len(vids), "bao_cao": path.name,
-        "quy_tac": {"max_phut": a.max_phut, "ngay": a.ngay, "min_tim": a.min_tim, "xep": a.xep},
+        "quy_tac": {"max_phut": a.max_phut, "ngay": a.ngay, "min_tim": a.min_tim, "xep": a.xep, "giu_ai": a.giu_ai},
+        "so_ai": so_ai,
         "hot": hot_words, "tu": tus, "loi": list(dict.fromkeys(ct.LOI)),
         "videos": [vr.video_json(v) for v in ds], "goi_y": goi_y})
     log("")
@@ -126,6 +133,7 @@ def main() -> None:
     ap.add_argument("--so-moi-tu", type=int, default=60, help="số video lấy cho mỗi từ khoá / chủ đề")
     ap.add_argument("--check-top", type=int, default=8, help="check trùng YouTube cho N video đầu bảng")
     ap.add_argument("--khong-check", action="store_true")
+    ap.add_argument("--giu-ai", action="store_true", help="giữ lại video do AI tạo (mặc định bỏ)")
     ap.add_argument("--hien-chrome", action="store_true")
     a = ap.parse_args()
     if a.khong_check:

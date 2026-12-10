@@ -51,7 +51,8 @@ TÌM VIDEO VIRAL — 2 tool riêng
            • Từ khoá YouTube VN đang lên (từ lần chạy TIM YOUTUBE gần nhất)
            • Từ khoá Gemini tự tạo theo ngách trong ngach.txt
    Ngách:  sửa ngach.txt (mặc định: đời thường, mẹ và bé, hài hước, lớp học, động vật).
-   Lọc:    ≤ 3 phút · đăng trong 30 ngày · ≥ 1.000 tim
+   Lọc:    ≤ 3 phút · đăng trong 30 ngày · ≥ 1.000 tim · BỎ video AI (nhãn AI của Douyin, khai báo
+           "内容由AI生成", hashtag/caption/tên kênh có AI, AIGC, 数字人). Muốn giữ: --giu-ai hoặc tick ô trên trang.
    Xếp:    theo tốc độ (tim/giờ) — hoặc theo tổng tim: thêm --xep tim
    Sau đó check YouTube VN (chỉ bằng chữ) cho 8 video đầu bảng → mục 🎯 Cơ hội = nóng + chưa ai reup.
    Báo cáo: bấm tiêu đề cột để sắp xếp (Thời lượng, Tim/giờ, Tim, Like/fan, Share, Đăng, YouTube);

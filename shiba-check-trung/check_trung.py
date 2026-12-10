@@ -69,6 +69,54 @@ def nap_shiba():
     return bw
 
 
+_AI_CHU = re.compile(r"(?i)(?<![a-z])ai(?![a-z])|aigc|数字人|虚拟人|智能生成|ai生成|ai创作|ai绘画|ai动画|ai短剧|ai漫剧")
+_AI_NHAN = ("ai生成", "由ai", "aigc", "ai创作", "人工智能生成", "疑似使用了ai", "ai合成")
+
+
+def la_video_ai(a: dict) -> str:
+    """Đoán video do AI tạo. Trả lý do (chuỗi rỗng = không phải AI).
+    1. Nhãn của Douyin trong dữ liệu video (trường có chữ aigc / ai_generated… mang giá trị khác 0/rỗng,
+       hoặc dòng khai báo kiểu "作者声明：内容由AI生成").
+    2. Caption / hashtag / tên kênh có chữ AI đứng riêng, AIGC, 数字人 (người ảo)…"""
+    def co_gia_tri(x) -> bool:
+        if isinstance(x, dict):
+            return any(co_gia_tri(y) for y in x.values())
+        if isinstance(x, list):
+            return any(co_gia_tri(y) for y in x)
+        return bool(x) and x not in (0, "0", "false", "False")
+
+    ly_do = []
+
+    def di(o, sau=0):
+        if sau > 6 or ly_do:
+            return
+        if isinstance(o, dict):
+            for k, v in o.items():
+                kl = str(k).lower()
+                if ("aigc" in kl or "ai_generat" in kl or "ai_label" in kl or "is_ai" == kl) and co_gia_tri(v):
+                    ly_do.append(f"nhãn Douyin ({k})")
+                    return
+                di(v, sau + 1)
+        elif isinstance(o, list):
+            for v in o[:50]:
+                di(v, sau + 1)
+        elif isinstance(o, str) and len(o) < 300:
+            ol = o.lower()
+            if any(n in ol for n in _AI_NHAN):
+                ly_do.append(f"khai báo AI: {o[:40]}")
+
+    di({k: v for k, v in a.items() if k not in ("desc", "video", "music")})
+    if ly_do:
+        return ly_do[0]
+    desc = a.get("desc") or ""
+    tags = " ".join(t.get("hashtag_name", "") for t in (a.get("text_extra") or []) if isinstance(t, dict))
+    for nguon, text in (("caption", desc), ("hashtag", tags), ("tên kênh", (a.get("author") or {}).get("nickname") or "")):
+        m = _AI_CHU.search(text)
+        if m:
+            return f"{nguon} có “{m.group(0)}”"
+    return ""
+
+
 def tach_video(ctx, bw, a: dict, tai_bia: bool = False) -> dict:
     """aweme (JSON Douyin) → dict video gọn; tải ảnh bìa vào cache."""
     aid = str(a["aweme_id"])
@@ -99,6 +147,7 @@ def tach_video(ctx, bw, a: dict, tai_bia: bool = False) -> dict:
         "author": au.get("nickname") or "",
         "followers": au.get("follower_count") or 0,
         "sec_uid": au.get("sec_uid") or "",
+        "ai": la_video_ai(a),
         "url": f"https://www.douyin.com/video/{aid}",
     }
 
