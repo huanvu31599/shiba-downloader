@@ -117,6 +117,30 @@ def da_check(body: dict) -> dict:
     return {"ok": True, "so": len(d)}
 
 
+def danh_sach_kenh(link: str, so: int) -> dict:
+    """Video mới nhất của 1 kênh (ảnh bìa, tim, thời lượng) để chọn tải. Mở Chrome nên mất 15-60 giây."""
+    if not co():
+        return {"ok": False, "message": "Máy này chưa có công cụ tìm viral."}
+    if "douyin.com" not in (link or ""):
+        return {"ok": False, "message": "Link kênh không hợp lệ."}
+    env = dict(os.environ, SHIBA_APP="1", PYTHONUNBUFFERED="1")
+    env.pop("PYTHONHOME", None)
+    env.pop("PYTHONPATH", None)
+    kw = {"creationflags": 0x08000000} if os.name == "nt" else {}
+    try:
+        r = subprocess.run([str(PY), "-u", "douyin.py", "--kenh", link, "--so", str(max(1, min(int(so or 30), 200)))],
+                           cwd=THU_MUC, env=env, capture_output=True, text=True, timeout=300, **kw)
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "message": "Quá lâu (Chrome đang bận tải video?). Thử lại sau."}
+    for line in reversed((r.stdout or "").splitlines()):
+        if line.startswith("JSON:"):
+            try:
+                return json.loads(line[5:])
+            except Exception:
+                break
+    return {"ok": False, "message": "Không đọc được video của kênh. " + (r.stdout or r.stderr or "")[-300:]}
+
+
 def bao_cao(token: str) -> bytes | None:
     if not BAO_CAO.exists():
         return None

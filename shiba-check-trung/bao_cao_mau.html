@@ -47,6 +47,7 @@ header small{color:#3a3200}
 .btn{flex:1 1 120px;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 14px;border-radius:12px;background:var(--y);color:#0a0a0a;font-weight:800;border:2px solid var(--y);cursor:pointer;text-decoration:none;font-size:15px}
 .btn:hover{background:var(--yd)}.btn.phu{background:transparent;color:var(--y)}.btn.phu:hover{background:#2a2400}
 .btn:disabled{opacity:.5;cursor:default}
+.nut.nho{margin-top:6px}.nut.nho .btn{min-height:38px;font-size:14px;border-width:1px;flex:1 1 120px}
 .trangthai{margin-top:8px;font-size:13px;font-weight:700;color:var(--ok)}
 .trangthai button{background:none;border:0;color:var(--mute);text-decoration:underline;cursor:pointer;font:inherit;padding:0 0 0 8px}
 @media(max-width:520px){.card{grid-template-columns:84px minmax(0,1fr);gap:10px;padding:12px}.bia{height:112px}}
@@ -63,6 +64,34 @@ header small{color:#3a3200}
   <div class="box"><h2>Nguồn tìm</h2><div id="nguon"></div></div>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
+<style>
+dialog#chon{width:min(1000px,96vw);max-height:90vh;padding:0;border:1px solid var(--line);border-radius:18px;background:var(--bg);color:var(--ink)}
+dialog#chon::backdrop{background:#000b}
+.dh{position:sticky;top:0;background:var(--y);color:#0a0a0a;padding:14px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;z-index:2}
+.dh h2{margin:0;font-size:19px;flex:1 1 200px}.dh .chip{min-height:38px;font-size:14px;background:#0a0a0a;color:var(--y);border-color:#0a0a0a}
+.dh .chip.on{background:#fff;color:#0a0a0a;border-color:#fff}
+.dc{padding:14px 16px;overflow:auto;max-height:calc(90vh - 150px)}
+.luoi{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.o{position:relative;background:var(--card);border:2px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer}
+.o.chon{border-color:var(--y)}
+.o .anh{height:200px;background:linear-gradient(160deg,#2b2b2b,#111)}.o .anh img{width:100%;height:100%;object-fit:cover;display:block}
+.o .tick{position:absolute;top:8px;left:8px;width:28px;height:28px;border-radius:8px;background:#000a;border:2px solid #fff;display:grid;place-items:center;font-weight:900;color:#0a0a0a}
+.o.chon .tick{background:var(--y);border-color:var(--y)}
+.o .t{padding:8px;font-size:13px;line-height:1.35}.o .t b{color:var(--y)}
+.o .cap2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px}
+.o.ai{opacity:.5}
+.df{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.df .btn{flex:0 1 auto}
+</style>
+<dialog id="chon" aria-labelledby="chonTen">
+  <div class="dh"><h2 id="chonTen">Video của kênh</h2>
+    <button class="chip on" data-xep="moi">🆕 Mới nhất</button><button class="chip" data-xep="tim">❤ Nhiều tim</button>
+    <button class="chip" id="chonHet">Chọn hết</button><button class="chip" id="boHet">Bỏ chọn</button></div>
+  <div class="dc"><div id="chonTT" class="trong"></div><div class="luoi" id="luoi"></div></div>
+  <div class="df"><button class="btn" id="taiChon" disabled>⬇ Tải 0 video</button>
+    <button class="btn phu" id="themVideo">Lấy thêm video</button><button class="btn phu" id="dongChon">Đóng</button>
+    <small id="chonNote"></small></div>
+</dialog>
 
 <script>
 {
@@ -115,6 +144,8 @@ const card = v => {
   <div class="nut"><a class="btn phu" href="${esc(v.url)}" target="_blank">▶ Mở Douyin</a>
   <button class="btn" data-yt="${esc(v.id)}">🔍 Kênh trên YouTube</button>
   <button class="btn phu" data-tai="${esc(v.url)}">⬇ Tải về</button></div>
+  ${v.sec_uid ? `<div class="nut nho"><button class="btn phu" data-chon="${esc(v.sec_uid)}" data-ten="${esc(v.kenh)}">📂 Chọn video kênh</button>
+  <button class="btn phu" data-ca="${esc(v.sec_uid)}">⬇ Tải cả kênh</button></div>` : ""}
   <div class="trangthai" ${da ? "" : "hidden"}>✔ Đã check kênh · lần sau sẽ ẩn<button data-bo="${esc(v.sec_uid)}">Bỏ đánh dấu</button></div>
   </div></article>`;
 };
@@ -156,10 +187,65 @@ $("#list").addEventListener("click", async e => {
   if (bo) { danhDau(bo.dataset.bo, false); goi("/api/viral_da_check", {sec_uid: bo.dataset.bo, bo: true}); }
 });
 
+/* ── tải cả kênh / chọn video kênh ── */
+const kenhUrl = uid => "https://www.douyin.com/user/" + uid;
+async function taiCaKenh(b) {
+  if (!b.dataset.xn) { b.dataset.xn = "1"; const cu = b.textContent; b.textContent = "Bấm lần nữa để tải cả kênh";
+    setTimeout(() => { if (b.dataset.xn) { delete b.dataset.xn; b.textContent = cu; } }, 3500); return; }
+  delete b.dataset.xn; b.disabled = true;
+  const r = await goi("/api/channel", {text: kenhUrl(b.dataset.ca), limit: 0});
+  if (r && r.ok) { b.textContent = "✔ Đang tải cả kênh"; toast(r.started ? "Bắt đầu tải cả kênh" : "Đã vào hàng chờ tải"); }
+  else { b.disabled = false; b.textContent = "⬇ Tải cả kênh"; if (r) toast(r.message || "Không tải được"); }
+}
+const CK = {uid: "", ten: "", so: 30, ds: [], chon: new Set(), xep: "moi"};
+const dlg = $("#chon");
+function veChon() {
+  const ds = [...CK.ds].sort(CK.xep === "tim" ? (a, b) => b.likes - a.likes : (a, b) => b.time - a.time);
+  $("#luoi").innerHTML = ds.map(v => `<div class="o${CK.chon.has(v.url) ? " chon" : ""}${v.ai ? " ai" : ""}" data-u="${esc(v.url)}" role="checkbox" aria-checked="${CK.chon.has(v.url)}" tabindex="0">
+    <div class="anh">${v.cover_url ? `<img src="${QUA_APP ? "/viral/anh?u=" + encodeURIComponent(v.cover_url) : esc(v.cover_url)}" referrerpolicy="no-referrer" loading="lazy" alt="" onerror="this.remove()">` : ""}</div>
+    <span class="tick">${CK.chon.has(v.url) ? "✓" : ""}</span>
+    <div class="t"><b>❤ ${so(v.likes)}</b> · ${dur(v.duration)} · ${v.time ? new Date(v.time * 1000).toLocaleDateString("vi-VN", {day: "2-digit", month: "2-digit"}) : ""}${v.ai ? " · AI" : ""}
+    <div class="cap2">${esc(v.caption || "(không caption)")}</div></div></div>`).join("");
+  $("#taiChon").textContent = `⬇ Tải ${CK.chon.size} video`; $("#taiChon").disabled = !CK.chon.size;
+  dlg.querySelectorAll("[data-xep]").forEach(c => c.classList.toggle("on", c.dataset.xep === CK.xep));
+}
+async function moChon(uid, ten, so) {
+  if (!QUA_APP) { toast("Mở báo cáo này từ Shiba Downloader để dùng nút"); return; }
+  Object.assign(CK, {uid, ten, so}); if (!dlg.open) { CK.chon = new Set(); CK.ds = []; dlg.showModal(); }
+  $("#chonTen").textContent = ten || "Video của kênh";
+  $("#chonTT").hidden = false; $("#chonTT").textContent = `Đang mở kênh trên Douyin, lấy ${so} video mới nhất… (15–60 giây)`;
+  $("#themVideo").disabled = true; $("#luoi").innerHTML = "";
+  const r = await goi("/api/viral_kenh", {link: kenhUrl(uid), so});
+  $("#themVideo").disabled = false;
+  if (!r || !r.ok) { $("#chonTT").textContent = (r && r.message) || "Không lấy được video của kênh"; return; }
+  CK.ds = r.videos; if (r.author) { CK.ten = r.author; $("#chonTen").textContent = r.author; }
+  $("#chonTT").hidden = true; $("#chonNote").textContent = `${CK.ds.length} video`; veChon();
+}
+$("#luoi").addEventListener("click", e => { const o = e.target.closest(".o"); if (!o) return;
+  CK.chon.has(o.dataset.u) ? CK.chon.delete(o.dataset.u) : CK.chon.add(o.dataset.u); veChon(); });
+$("#luoi").addEventListener("keydown", e => { if ((e.key === " " || e.key === "Enter") && e.target.closest(".o")) { e.preventDefault(); e.target.click(); } });
+dlg.querySelectorAll("[data-xep]").forEach(c => c.onclick = () => { CK.xep = c.dataset.xep; veChon(); });
+$("#chonHet").onclick = () => { CK.ds.filter(v => !v.ai).forEach(v => CK.chon.add(v.url)); veChon(); };
+$("#boHet").onclick = () => { CK.chon.clear(); veChon(); };
+$("#dongChon").onclick = () => dlg.close();
+$("#themVideo").onclick = () => moChon(CK.uid, CK.ten, Math.min(CK.so + 30, 200));
+$("#taiChon").onclick = async () => { const b = $("#taiChon"); b.disabled = true;
+  const r = await goi("/api/viral_tai_chon", {links: [...CK.chon], ten: CK.ten});
+  if (r && r.ok) { toast(`Đã đưa ${r.count} video vào hàng tải (thư mục kênh ${CK.ten})`); CK.chon.clear(); veChon(); }
+  else { b.disabled = false; if (r) toast(r.message || "Không tải được"); } };
+document.addEventListener("click", e => {
+  const c = e.target.closest("[data-chon]"), ca = e.target.closest("[data-ca]");
+  if (c && c.dataset.chon) moChon(c.dataset.chon, c.dataset.ten, 30);
+  if (ca && ca.dataset.ca) taiCaKenh(ca);
+});
+
 /* ── kênh nên theo dõi ── */
 $("#goiy").innerHTML = `<h2>Kênh hay ra video nóng</h2>` + (D.goi_y.map(k => `<div class="kw"><div><b>${esc(k.ten)}</b>${k.the_loai ? ` <span class="loai">${esc(k.the_loai)}</span>` : ""}<br>
   <small>${so(k.fan)} fan · ${k.so} video nóng · nhanh nhất ${so(k.toc_do)} tim/giờ</small></div>
-  <div class="nut" style="margin:0"><a class="btn phu" href="${esc(k.url)}" target="_blank">Mở kênh</a><button class="btn" data-theo="${esc(k.url)}">➕ Theo dõi</button></div></div>`).join("") || "<small>Chưa có</small>");
+  <div class="nut" style="margin:0"><a class="btn phu" href="${esc(k.url)}" target="_blank">Mở kênh</a>
+  <button class="btn phu" data-chon="${esc(k.sec_uid || "")}" data-ten="${esc(k.ten)}">📂 Chọn video</button>
+  <button class="btn phu" data-ca="${esc(k.sec_uid || "")}">⬇ Tải cả kênh</button>
+  <button class="btn" data-theo="${esc(k.url)}">➕ Theo dõi</button></div></div>`).join("") || "<small>Chưa có</small>");
 $("#goiy").addEventListener("click", async e => { const b = e.target.closest("[data-theo]"); if (!b) return;
   b.disabled = true; b.textContent = "Đang thêm…"; const r = await goi("/api/channel_add", {text: b.dataset.theo, auto_download: false});
   b.textContent = r && r.ok ? "✔ Đã theo dõi" : "➕ Theo dõi"; b.disabled = !!(r && r.ok); if (r) toast(r.message || ""); });

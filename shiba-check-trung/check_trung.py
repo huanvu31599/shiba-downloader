@@ -184,7 +184,7 @@ def lay_kenh_douyin(link: str, so_video: int, hien_chrome: bool) -> dict:
                 page.on("response", on_response)
                 log("• Đang mở kênh Douyin...")
                 bw.open_url(page, link)
-                for i in range(60):
+                for i in range(max(60, can * 2)):
                     if len(raw) >= can or (raw and not state["has_more"]):
                         break
                     if i % 6 == 5:

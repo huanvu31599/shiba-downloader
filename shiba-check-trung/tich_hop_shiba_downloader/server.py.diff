@@ -1,5 +1,5 @@
 --- /tmp/server_goc.py	2026-12-11 03:25:03.406482111 +0700
-+++ server.py	2026-12-11 03:25:03.432953605 +0700
++++ server.py	2026-12-11 03:31:39.196592288 +0700
 @@ -16,6 +16,7 @@
  import bao_loi
  import cap_nhat
@@ -16,7 +16,7 @@
          "update": dict(cap_nhat._cache["info"] or {"has_update": False, "current": VERSION},
                         install=cap_nhat.INSTALL),
      }
-@@ -606,6 +608,13 @@
+@@ -606,6 +608,24 @@
          cap_nhat.start_install()
          return {"ok": True}
  
@@ -26,11 +26,22 @@
 +        return viral.dung()
 +    if path == "/api/viral_da_check":
 +        return viral.da_check(body)
++    if path == "/api/viral_kenh":
++        return viral.danh_sach_kenh(str(body.get("link") or ""), body.get("so") or 30)
++    if path == "/api/viral_tai_chon":     # tải các video đã chọn của 1 kênh vào thư mục của kênh đó
++        links = [str(x) for x in (body.get("links") or []) if "douyin.com" in str(x)][:300]
++        if not links:
++            return {"ok": False, "message": "Chưa chọn video nào."}
++        from watcher import safe_name
++        folder = str(channel_root().expanduser().resolve() / safe_name(str(body.get("ten") or "")))
++        r = submit({"kind": "batch", "entries": [{"link": l, "folder": folder} for l in links], "follow": False,
++                    "root": folder})
++        return dict(r, count=len(links))
 +
      if path == "/api/quit":
          threading.Thread(target=lambda: (time.sleep(0.5), os._exit(0)), daemon=True).start()
          return {"ok": True}
-@@ -642,6 +651,18 @@
+@@ -642,6 +662,18 @@
              return self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
          if path in ("/logo.png", "/favicon.png"):
              return self._send(200, resource("web" + path).read_bytes(), "image/png")

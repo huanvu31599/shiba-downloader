@@ -160,9 +160,21 @@ def main() -> None:
     ap.add_argument("--giu-ai", action="store_true")
     ap.add_argument("--hien-chrome", action="store_true")
     ap.add_argument("--danh-dau", nargs=2, metavar=("SEC_UID", "TEN"), help="(nội bộ) ghi kênh đã check")
+    ap.add_argument("--kenh", help="(nội bộ) liệt kê video mới nhất của 1 kênh để chọn tải")
+    ap.add_argument("--so", type=int, default=30, help="(với --kenh) số video lấy")
     a = ap.parse_args()
     if a.danh_dau:
         danh_dau(*a.danh_dau)
+        return
+    if a.kenh:
+        try:
+            k = ct.lay_kenh_douyin(a.kenh, max(1, min(a.so, 200)), a.hien_chrome)
+            out = {"ok": True, "author": k["author"], "videos": [
+                {x: v.get(x) for x in ("id", "caption", "url", "cover_url", "duration", "likes", "shares", "time", "ai")}
+                for v in k["videos"]]}
+        except Exception as e:
+            out = {"ok": False, "message": str(e)}
+        print("JSON:" + json.dumps(out, ensure_ascii=False), flush=True)
         return
     try:
         chay(a)
