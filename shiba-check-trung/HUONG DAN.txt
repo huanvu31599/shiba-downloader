@@ -1,0 +1,68 @@
+SHIBA CHECK TRÙNG — xem video kênh Douyin đã bị reup lên YouTube chưa
+
+CHẠY
+  Bấm đúp "CHECK TRUNG.command" → dán link KÊNH Douyin → Enter.
+  Lần đầu sẽ tự cài thư viện. Xong tự mở báo cáo HTML trong trình duyệt.
+  Hoặc Terminal:  .venv/bin/python check_trung.py <link> --so-video 10 [--khong-dich] [--hien-chrome]
+
+CẦN CÓ
+  - Shiba Downloader đã đăng nhập Douyin (tool dùng chung Chrome đăng nhập của nó).
+    Nếu Shiba Downloader đang tải, tool sẽ chờ tới lượt.
+  - Gemini key: tự lấy từ shibasubweb-src/gemini_key.txt (để dịch caption sang tiếng Việt).
+    Không có key vẫn chạy, chỉ bỏ phần tìm bằng tiếng Việt.
+
+ĐỌC KẾT QUẢ
+  🟢 Chưa có   → cơ hội, làm trước
+  🟡 1-2 bản   → đã được kiểm chứng ở VN, làm nhanh
+  🔴 3+ bản    → bão hoà, bỏ qua
+  Khớp: ⏱ thời lượng · 🖼 ảnh thumbnail · 🔤 tiêu đề. Cần 2/3 (hoặc ảnh cực giống) mới tính là trùng.
+  Độ phủ 0-20% = kênh nguồn còn sạch. 70%+ = đã bị reup gần hết → xem "kênh đối thủ".
+  ⚠️ Kênh chính chủ = có kênh YouTube trùng tên tác giả → rủi ro bản quyền.
+
+FILE
+  ket_qua/   báo cáo HTML mỗi lần check
+  lich_su.db lịch sử (lần check sau sẽ hiện "lần trước: N bản" để thấy video vừa bị reup)
+  cache/     ảnh bìa / thumbnail (xoá thoải mái)
+
+LỖI HAY GẶP
+  - "Không lấy được video": link không phải link kênh, hoặc Douyin đòi xác minh → chạy thêm --hien-chrome.
+  - Tìm YouTube lỗi liên tục: YouTube tạm chặn do tìm nhiều → đợi 15-30 phút.
+
+
+════════════════════════════════════════════════════════
+SHIBA VIRAL — tìm video viral Douyin + YouTube VN + từ khoá đang lên
+
+CHẠY
+  Bấm đúp "TIM VIRAL.command". Tự quét rồi mở báo cáo viral_....html:
+    🎯 Cơ hội       : video Douyin nóng mà YouTube VN chưa ai reup → làm ngay
+    🔎 Khám phá     : video LẠ tool tự tìm trên Douyin (theo từ khoá + bảng hot search), không cần danh sách kênh
+                      + gợi ý kênh lạ nên theo dõi thêm
+    Kênh theo dõi   : video vượt trội của các kênh đang theo dõi trong Shiba Downloader
+    YouTube VN      : video vượt trội / tăng nhanh của kênh mồi + kênh đối thủ
+    Từ khoá đang lên: cụm từ hay xuất hiện ở video hot tuần này
+  Terminal:  .venv/bin/python viral.py [khampha|douyin|youtube] --ngay 30 --check-top 8
+             --so-tu-khoa 10 --so-hot 5 --so-moi-tu 40 --so-video 30
+
+SẮP XẾP / LỌC (bảng Khám phá và Kênh theo dõi)
+  Bấm tiêu đề cột để sắp xếp: Thời lượng · Like/giờ (velocity) · Like · Like/fan · Share · Đăng · YouTube VN.
+  Bấm lại để đảo chiều. Nút "< 1 phút / 1–3 phút / 3–10 phút / > 10 phút" để lọc theo thời lượng.
+  Mặc định xếp theo Like/giờ cao nhất.
+  Like/fan cao = kênh nhỏ mà video vẫn nổ → nội dung tự viral (đáng làm nhất).
+
+CÁCH ĐỌC
+  x15 = video được gấp 15 lần mức bình thường của chính kênh đó. 🔥 từ x3, 🔥🔥 từ x10.
+  Douyin: ↗ share/like và ★ lưu/like cao = lan truyền mạnh.
+  "gần đây +N/giờ" = tốc độ tăng từ lần quét trước → chạy càng đều (vd 2 lần/ngày) số càng chuẩn.
+
+CHUẨN BỊ
+  - Từ khoá khám phá: ghi vào tu_khoa_douyin.txt (Trung hoặc Việt). Không ghi gì thì tool vẫn dùng
+    bảng hot search Douyin + từ khoá YouTube VN đang lên.
+  - Kênh Douyin: lấy tự động từ danh sách theo dõi của Shiba Downloader (+ kenh_douyin.txt nếu muốn thêm).
+  - Kênh YouTube VN: ghi vào kenh_moi.txt. Kênh đối thủ do Check trùng tìm ra được tự thêm.
+  - (Nên có) YouTube Data API key: tạo ở console.cloud.google.com → bật "YouTube Data API v3"
+    → Credentials → API key → dán vào file youtube_key.txt.
+    Không có key vẫn chạy bằng yt-dlp nhưng không biết ngày đăng chính xác.
+  - Video Douyin đã check trùng sẽ không check lại trong 3 ngày (đỡ tốn thời gian).
+
+FILE
+  viral.db  lịch sử số liệu từng lần quét (để tính tốc độ tăng)

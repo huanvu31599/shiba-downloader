@@ -1,0 +1,5 @@
+# Kênh YouTube Việt Nam cần theo dõi (kênh mồi) — mỗi dòng 1 kênh.
+# Dán link kênh, @handle hoặc mã UC...  Dòng bắt đầu bằng # bị bỏ qua.
+# Kênh đối thủ mà Check trùng tìm ra sẽ được TỰ ĐỘNG thêm, không cần ghi vào đây.
+# Ví dụ:
+# https://www.youtube.com/@tenkenh
