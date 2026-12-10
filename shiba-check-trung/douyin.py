@@ -61,6 +61,8 @@ def bao_cao(ds: list[dict], tong: int, goi_y: list[dict], nguon: dict, a) -> "vr
         f'{k["so"]} video nóng · nhanh nhất {ct._so(k["toc_do"])} tim/giờ</small></li>' for k in goi_y) or "<li>Chưa có</li>"
     hot = "".join(f'<span class="tag">🔥 {e(w)}</span>' for w in nguon["hot"]) or "<small>không đọc được</small>"
     tu = "".join(f'<span class="tag">{e(w)}</span>' for w in nguon["tu"]) or "<small>không có</small>"
+    loi_html = ('<div class="box" style="border:1px solid #f66"><b>⚠️ Lỗi trong lần chạy này:</b><ul>'
+                + "".join(f"<li>{e(x)}</li>" for x in dict.fromkeys(ct.LOI)) + "</ul></div>") if ct.LOI else ""
     page = f"""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tìm Douyin {datetime.now():%d/%m}</title>{vr.CSS}
 <h1>Tìm Douyin — {datetime.now():%H:%M %d/%m/%Y}</h1>
@@ -68,7 +70,7 @@ def bao_cao(ds: list[dict], tong: int, goi_y: list[dict], nguon: dict, a) -> "vr
 xếp theo {"tổng tim" if a.xep == "tim" else "tốc độ (tim/giờ)"}<br>
 <small>{len(ds)} video qua bộ lọc / {tong} video tìm được</small>
 <p>Top thịnh hành: {hot}</p><p>Từ khoá: {tu}</p></div>
-<div class="box"><h2>🎯 Cơ hội: video nóng + chưa ai reup lên YouTube VN</h2><ul>{ch}</ul></div>
+{loi_html}<div class="box"><h2>🎯 Cơ hội: video nóng + chưa ai reup lên YouTube VN</h2><ul>{ch}</ul></div>
 <div class="box"><h2>Tất cả video</h2><small>Bấm tiêu đề cột để sắp xếp (bấm lại để đảo chiều). Like/fan cao = kênh nhỏ mà vẫn nổ.</small>
 <div class="scroll">{vr._bang_dy("bang", ds, "x_fan", "Like/fan", sx, chips(a.max_phut))}</div></div>
 <div class="box"><h2>Kênh lạ nên theo dõi thêm</h2><ul>{gy}</ul></div>{vr.JS}"""
@@ -89,6 +91,8 @@ def chay(a) -> "vr.Path":
     ds = loc(vids, a.max_phut, a.ngay, a.min_tim)
     key = (lambda v: -v["likes"]) if a.xep == "tim" else (lambda v: -v["toc_do"])
     ds.sort(key=key)
+    if not tus and not hot_words:
+        ct.LOI.append("Không có từ khoá và không đọc được bảng hot → không tìm được gì")
     log(f"• {len(ds)}/{len(vids)} video qua bộ lọc (≤{a.max_phut:g} phút, {a.ngay} ngày, ≥{a.min_tim} tim)")
     if a.check_top and ds:
         vr.check_top(con, ds, a.check_top)

@@ -133,6 +133,8 @@ def _co_han(s: str) -> bool:
 
 NGACH = TOOL_DIR / "ngach.txt"
 NGACH_MAC_DINH = "đời thường, mẹ và bé, hài hước, lớp học / trường học, động vật"
+# Dùng khi Gemini lỗi: từ khoá Douyin phổ biến cho các ngách trên
+TU_DU_PHONG = ["萌娃日常", "搞笑日常", "课堂趣事", "萌宠", "宝妈日常", "温馨家庭", "小学生搞笑", "猫咪", "狗狗", "反转剧情"]
 
 
 def doc_ngach() -> str:
@@ -164,7 +166,8 @@ def tu_khoa_kham_pha(kw_youtube: list[dict], so_tu: int) -> list[str]:
         zh += [z for z in out.get("zh") or [] if isinstance(z, str) and z.strip()]
         zh += [z for z in out.get("ngach") or [] if isinstance(z, str) and z.strip()]
     else:
-        log("  (không gọi được Gemini → chỉ dùng từ khoá tiếng Trung trong tu_khoa_douyin.txt)")
+        log("  (không gọi được Gemini → dùng từ khoá ngách có sẵn)")
+        zh += TU_DU_PHONG
     return list(dict.fromkeys(z.strip() for z in zh))[:so_tu]
 
 
@@ -356,7 +359,7 @@ def goi_y_kenh(vids: list[dict], da_theo_doi: list[dict]) -> list[dict]:
 def _api(path: str, **params) -> dict:
     key = YT_KEY.read_text(encoding="utf-8").strip()
     url = f"https://www.googleapis.com/youtube/v3/{path}?" + urllib.parse.urlencode({**params, "key": key})
-    with urllib.request.urlopen(url, timeout=30) as r:
+    with ct.mo_url(url, timeout=30) as r:
         return json.loads(r.read())
 
 

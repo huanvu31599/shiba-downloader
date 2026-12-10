@@ -24,6 +24,7 @@ import sqlite3
 import sys
 import time
 import unicodedata
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
@@ -162,67 +163,97 @@ def lay_kenh_douyin(link: str, so_video: int, hien_chrome: bool) -> dict:
 
 # ───────────────────────── 2. Câu tìm (Gemini dịch) ─────────────────────────
 
-def gemini_key_model() -> tuple[str, str]:
-    key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not key:
-        try:
-            key = (SUB_SRC / "gemini_key.txt").read_text(encoding="utf-8").strip()
-        except Exception:
-            key = ""
-    model = "gemini-2.5-flash"
+LOI: list[str] = []      # lỗi gặp trong lần chạy → hiện trong báo cáo
+
+
+def ssl_ctx():
+    """Python tải từ python.org trên Mac không có chứng chỉ SSL → dùng certifi (giống Shiba Downloader)."""
+    import ssl
     try:
-        model = json.loads((SUB_SRC / "config.json").read_text(encoding="utf-8")).get("gemini_model") or model
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
     except Exception:
-        pass
-    return key, os.environ.get("GEMINI_MODEL", model)
+        return ssl.create_default_context()
+
+
+def mo_url(req, timeout: int = 30):
+    return urllib.request.urlopen(req, timeout=timeout, context=ssl_ctx())
+
+
+def _gemini_models() -> list[str]:
+    try:
+        cfg = json.loads((SUB_SRC / "config.json").read_text(encoding="utf-8"))
+        ms = [cfg.get("gemini_model")] + list(cfg.get("gemini_fallback_models") or [])
+    except Exception:
+        ms = []
+    env = os.environ.get("GEMINI_MODEL")
+    ms = ([env] if env else []) + [m for m in ms if m] + ["gemini-2.5-flash"]
+    return list(dict.fromkeys(ms))
+
+
+def _gemini_keys() -> list[str]:
+    keys = [os.environ.get("GEMINI_API_KEY", "").strip()]
+    for f in ("gemini_key.txt", "gemini_key_tra_phi.txt"):     # key miễn phí trước, hết lượt mới dùng key trả phí
+        try:
+            keys.append((SUB_SRC / f).read_text(encoding="utf-8").strip())
+        except Exception:
+            pass
+    return list(dict.fromkeys(k for k in keys if k))
 
 
 def goi_gemini_json(prompt: str):
-    """Gọi Gemini, trả JSON đã parse. Không có key / lỗi → None."""
-    key, model = gemini_key_model()
-    if not key:
+    """Gọi Gemini, trả JSON đã parse. Thử lần lượt model (theo ShibaSub) và key (miễn phí → trả phí).
+    Hỏng hết → None, lỗi được ghi vào LOI để hiện trong báo cáo."""
+    keys = _gemini_keys()
+    if not keys:
+        LOI.append("Không thấy Gemini key (shibasubweb-src/gemini_key.txt)")
+        log("  (không thấy Gemini key)")
         return None
     body = json.dumps({"contents": [{"parts": [{"text": prompt}]}],
                        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.3}}).encode()
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json", "x-goog-api-key": key})
-    try:
-        with urllib.request.urlopen(req, timeout=60) as r:
-            data = json.loads(r.read())
-        return json.loads(data["candidates"][0]["content"]["parts"][0]["text"])
-    except Exception as e:
-        log(f"  (Gemini lỗi: {str(e)[:120]})")
-        return None
+    loi = ""
+    for model in _gemini_models():
+        for key in keys:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+            req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json", "x-goog-api-key": key})
+            try:
+                with mo_url(req, timeout=90) as r:
+                    data = json.loads(r.read())
+                return json.loads(data["candidates"][0]["content"]["parts"][0]["text"])
+            except urllib.error.HTTPError as e:
+                loi = f"{model}: HTTP {e.code}"
+                if e.code == 429:            # key hết lượt → thử key kế tiếp
+                    continue
+                break                         # model sai / lỗi khác → thử model kế tiếp
+            except Exception as e:
+                loi = f"{model}: {str(e)[:150]}"
+                if "CERTIFICATE" in str(e).upper():
+                    loi += " (thiếu chứng chỉ SSL — chạy lại TIM DOUYIN.command để tự cài certifi)"
+                    break
+    LOI.append(f"Gemini lỗi: {loi}")
+    log(f"  (Gemini lỗi: {loi})")
+    return None
+
+
+def gemini_key_model() -> tuple[str, str]:
+    ks = _gemini_keys()
+    return (ks[0] if ks else ""), _gemini_models()[0]
 
 
 def dich_tieng_viet(author: str, captions: list[str]) -> dict:
     """Dịch caption + tên kênh sang kiểu tiêu đề kênh reup Việt Nam. Lỗi → trả rỗng (bỏ qua câu tìm tiếng Việt)."""
-    key, model = gemini_key_model()
-    if not key:
-        log("  (không thấy Gemini key → bỏ qua tìm bằng tiếng Việt)")
-        return {}
-    prompt = (
+    out = goi_gemini_json(
         "Bạn giúp tìm video Douyin bị reup lên YouTube Việt Nam. Với mỗi caption tiếng Trung dưới đây, "
         "viết 1 câu tìm kiếm tiếng Việt NGẮN (5-10 chữ) giống tiêu đề mà kênh YouTube Việt reup video đó "
         "hay đặt (giữ ý chính, nhân vật, tình huống; không hashtag, không emoji). Caption rỗng thì trả chuỗi rỗng. "
         "Dịch thêm tên kênh sang tiếng Việt (hoặc phiên âm Hán Việt nếu là tên riêng).\n"
         'Trả về JSON: {"ten_kenh": "...", "cau_tim": ["...", ...]} với cau_tim đúng thứ tự và đủ số lượng.\n\n'
         f"Tên kênh: {author}\nCaption:\n" + "\n".join(f"{i+1}. {c}" for i, c in enumerate(captions)))
-    body = json.dumps({"contents": [{"parts": [{"text": prompt}]}],
-                       "generationConfig": {"responseMimeType": "application/json", "temperature": 0.3}}).encode()
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json", "x-goog-api-key": key})
-    try:
-        with urllib.request.urlopen(req, timeout=60) as r:
-            data = json.loads(r.read())
-        text = data["candidates"][0]["content"]["parts"][0]["text"]
-        out = json.loads(text)
-        cau = list(out.get("cau_tim") or [])
-        cau += [""] * (len(captions) - len(cau))
-        return {"ten_kenh": out.get("ten_kenh") or "", "cau_tim": cau[:len(captions)]}
-    except Exception as e:
-        log(f"  (Gemini lỗi: {str(e)[:120]} → bỏ qua tìm bằng tiếng Việt)")
+    if not out:
         return {}
+    cau = [c if isinstance(c, str) else "" for c in (out.get("cau_tim") or [])]
+    cau += [""] * (len(captions) - len(cau))
+    return {"ten_kenh": out.get("ten_kenh") or "", "cau_tim": cau[:len(captions)]}
 
 
 # ───────────────────────── 3. Tìm YouTube ─────────────────────────

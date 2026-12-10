@@ -5,7 +5,7 @@ if [ ! -x .venv/bin/python ]; then
   echo "Lần đầu chạy: đang cài thư viện (1-2 phút)..."
   python3 -m venv .venv && .venv/bin/pip install -q -r requirements.txt || { echo "Cài lỗi"; read; exit 1; }
 fi
-.venv/bin/pip install -q -U yt-dlp >/dev/null 2>&1   # yt-dlp cần mới để tìm YouTube không lỗi
+.venv/bin/pip install -q -r requirements.txt -U yt-dlp >/dev/null 2>&1   # cài thư viện còn thiếu + yt-dlp mới nhất
 echo ""
 read -p "Dán link kênh Douyin: " LINK
 read -p "Số video gần nhất cần check [10]: " SO
