@@ -96,6 +96,11 @@ def chay(a) -> "vr.Path":
         vr.check_top(con, ds, a.check_top)
     goi_y = vr.goi_y_kenh(ds, vr.kenh_douyin())
     path = bao_cao(ds, len(vids), goi_y, {"hot": hot_words, "tu": tus}, a)
+    vr.luu_json("douyin_moi_nhat.json", {
+        "luc": int(vr.NOW), "tong": len(vids), "bao_cao": path.name,
+        "quy_tac": {"max_phut": a.max_phut, "ngay": a.ngay, "min_tim": a.min_tim, "xep": a.xep},
+        "hot": hot_words, "tu": tus, "loi": list(dict.fromkeys(ct.LOI)),
+        "videos": [vr.video_json(v) for v in ds], "goi_y": goi_y})
     log("")
     for v in ds[:10]:
         st = ct.trang_thai(len(v["matches"]))[0] if "matches" in v else "chưa check"

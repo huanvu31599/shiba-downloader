@@ -662,6 +662,27 @@ CSS = ct.CSS
 
 
 def mo_file(path: Path) -> None:
+    import os
+    if os.environ.get("SHIBA_APP"):          # chạy từ trang localhost → không mở tab mới
+        return
     if sys.platform == "darwin":
         import os
         os.system(f'open "{path}"')
+
+
+def luu_json(ten: str, data: dict) -> Path:
+    """Kết quả mới nhất cho trang localhost (app.py) đọc."""
+    ct.OUT.mkdir(exist_ok=True)
+    p = ct.OUT / ten
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, default=str), encoding="utf-8")
+    tmp.replace(p)
+    return p
+
+
+def video_json(v: dict) -> dict:
+    m = (v.get("matches") or [None])[0] if "matches" in v else None
+    return {k: v.get(k) for k in ("id", "kenh", "followers", "caption", "vi", "url", "cover_url", "duration", "toc_do",
+                                   "toc_do_moi", "likes", "x_fan", "share_rate", "save_rate", "tuoi_gio", "time", "nguon")} | {
+        "yt": len(v["matches"]) if "matches" in v else None,
+        "yt_top": {"url": m.get("url"), "channel": m.get("channel"), "views": m.get("views")} if m else None}

@@ -604,7 +604,7 @@ def check(link: str, so_video: int = 10, dich: bool = True, hien_chrome: bool = 
     for d in doi_thu[:5]:
         log(f"  đối thủ: {d['channel']} — {d['so']} video")
     log(f"\nBáo cáo: {path}")
-    if mo and sys.platform == "darwin":
+    if mo and sys.platform == "darwin" and not os.environ.get("SHIBA_APP"):
         os.system(f'open "{path}"')
     return path
 

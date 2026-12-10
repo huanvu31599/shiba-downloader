@@ -69,6 +69,11 @@ def main() -> None:
         yt = vr.quet_youtube(con, a.ngay)
         kw = vr.tu_khoa(con)
         path = bao_cao(yt, kw, a.ngay)
+        vr.luu_json("youtube_moi_nhat.json", {
+            "luc": int(vr.NOW), "ngay": a.ngay, "bao_cao": path.name, "loi": list(dict.fromkeys(ct.LOI)),
+            "videos": [{k: v.get(k) for k in ("id", "title", "channel", "views", "median", "x", "tuoi_gio", "co_ngay_dang",
+                                              "toc_do", "toc_do_moi", "is_short", "duration")} for v in yt],
+            "tu_khoa": [{"tu": k["tu"], "so_hot": k["so_hot"], "so_tong": k["so_tong"], "vi_du": k["vi_du"]} for k in kw]})
         log("")
         for v in sorted([v for v in yt if v["tuoi_gio"] <= a.ngay * 24], key=lambda v: -v["x"])[:10]:
             log(f"  x{v['x']:<6} {v['channel'][:16]:16} {v['title'][:44]}")

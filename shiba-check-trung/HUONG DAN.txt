@@ -1,3 +1,14 @@
+════════════════════════════════════════════════════════
+CÁCH DÙNG NHANH: bấm đúp "SHIBA VIRAL.command"
+  → mở trang http://127.0.0.1:8765 trên trình duyệt (chạy ngay trên Mac, không lên mạng).
+  • Tab Douyin: chỉnh bộ lọc → ▶ Chạy tìm Douyin → xem tiến trình ngay trên trang → kết quả tự hiện.
+  • Tab YouTube VN, Check trùng: tương tự.
+  • Tab Cài đặt: sửa ngách, từ khoá riêng, kênh mồi YouTube rồi bấm Lưu.
+  • Cmd+R để tải lại kết quả mới nhất. Ảnh bìa Douyin được Mac tải hộ (lưu ở cache/anh).
+  • Để nguyên cửa sổ Terminal trong lúc dùng; đóng cửa sổ = tắt trang.
+Các file .command khác vẫn dùng được như cũ nếu muốn chạy thẳng không qua trang.
+════════════════════════════════════════════════════════
+
 SHIBA CHECK TRÙNG — xem video kênh Douyin đã bị reup lên YouTube chưa
 
 CHẠY
