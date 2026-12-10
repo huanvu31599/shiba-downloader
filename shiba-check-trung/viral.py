@@ -186,6 +186,7 @@ def loc_hot_theo_ngach(hot: list[dict], so: int) -> list[dict]:
         + "\n".join(f"{i+1}. {h['word']}" for i, h in enumerate(hot)))
     if not out or not isinstance(out.get("giu"), list):
         log("    (không lọc được bằng Gemini → bỏ qua bảng hot để tránh lẫn tin tức)")
+        ct.LOI.append("Đọc được bảng hot nhưng Gemini lọc theo ngách bị lỗi → bỏ qua bảng hot")
         return []
     giu = []
     for i in out["giu"]:
@@ -289,6 +290,7 @@ def quet_kham_pha(tu_khoas: list[str], so_hot: int, so_moi_tu: int, hien_chrome:
                             hot_ra += [h["word"] for h in hot]
                     else:
                         log("    ! không đọc được bảng hot (bỏ qua)")
+                        ct.LOI.append("Không đọc được bảng hot search Douyin")
                     viec += [(h["word"], "hot search") for h in hot]
 
                 for i, (tu, loai) in enumerate(viec, 1):

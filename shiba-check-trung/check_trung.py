@@ -188,7 +188,9 @@ def _gemini_models() -> list[str]:
     except Exception:
         ms = []
     env = os.environ.get("GEMINI_MODEL")
-    ms = ([env] if env else []) + [m for m in ms if m] + ["gemini-2.5-flash"]
+    ms = ([env] if env else []) + [m for m in ms if m]
+    if not ms:
+        ms = ["gemini-2.5-flash"]          # chỉ dùng khi không đọc được cấu hình ShibaSub
     return list(dict.fromkeys(ms))
 
 
@@ -212,7 +214,7 @@ def goi_gemini_json(prompt: str):
         return None
     body = json.dumps({"contents": [{"parts": [{"text": prompt}]}],
                        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.3}}).encode()
-    loi = ""
+    loi_ds: list[str] = []
     for model in _gemini_models():
         for key in keys:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -222,15 +224,16 @@ def goi_gemini_json(prompt: str):
                     data = json.loads(r.read())
                 return json.loads(data["candidates"][0]["content"]["parts"][0]["text"])
             except urllib.error.HTTPError as e:
-                loi = f"{model}: HTTP {e.code}"
+                loi_ds.append(f"{model}: HTTP {e.code}")
                 if e.code == 429:            # key hết lượt → thử key kế tiếp
                     continue
                 break                         # model sai / lỗi khác → thử model kế tiếp
             except Exception as e:
-                loi = f"{model}: {str(e)[:150]}"
+                loi_ds.append(f"{model}: {str(e)[:150]}")
                 if "CERTIFICATE" in str(e).upper():
-                    loi += " (thiếu chứng chỉ SSL — chạy lại TIM DOUYIN.command để tự cài certifi)"
+                    loi_ds[-1] += " (thiếu chứng chỉ SSL — chạy lại TIM DOUYIN.command để tự cài certifi)"
                     break
+    loi = " | ".join(dict.fromkeys(loi_ds))
     LOI.append(f"Gemini lỗi: {loi}")
     log(f"  (Gemini lỗi: {loi})")
     return None
