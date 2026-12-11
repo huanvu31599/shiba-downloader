@@ -1,0 +1,1 @@
+Trong dong_goi.py: thêm "viral_tich_hop.py" vào SRC_FILES và "--hidden-import", "viral_tich_hop" vào lệnh PyInstaller (Mac + Windows).

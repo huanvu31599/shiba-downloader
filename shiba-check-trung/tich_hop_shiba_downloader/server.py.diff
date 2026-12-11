@@ -1,14 +1,22 @@
 --- /tmp/server_goc.py	2026-12-11 03:25:03.406482111 +0700
-+++ server.py	2026-12-11 03:31:39.196592288 +0700
-@@ -16,6 +16,7 @@
++++ server.py	2026-12-11 14:59:53.267381936 +0700
+@@ -16,6 +16,15 @@
  import bao_loi
  import cap_nhat
  import kich_hoat
-+import viral_tich_hop as viral
++try:                                   # mục Tìm viral (chỉ máy chủ app); thiếu file thì app vẫn chạy bình thường
++    import viral_tich_hop as viral
++except ImportError:
++    class viral:                       # noqa: N801 — bản thay thế: mục Tìm viral bị ẩn
++        trang_thai = staticmethod(lambda: {"co": False})
++        chay = staticmethod(lambda *a, **k: {"ok": False, "message": "Bản này không có Tìm viral."})
++        dung = da_check = staticmethod(lambda *a, **k: {"ok": False})
++        danh_sach_kenh = staticmethod(lambda *a, **k: {"ok": False, "message": "Bản này không có Tìm viral."})
++        bao_cao = anh = staticmethod(lambda *a, **k: None)
  from common import APP_NAME, BUILD, IS_MAC, IS_WIN, PORT, VERSION, resource
  from downloader import (cancel_current, check_login, choose_folder, download_batch, download_channel, download_root,
                          extract_link, extract_links, login_browser)
-@@ -369,6 +370,7 @@
+@@ -369,6 +378,7 @@
                     "show_browser": bool(cfg.get("show_browser")), "scan_times": scan_times(),
                     "theme": cfg.get("theme", "auto")},
          "license": kich_hoat.status(),
@@ -16,7 +24,7 @@
          "update": dict(cap_nhat._cache["info"] or {"has_update": False, "current": VERSION},
                         install=cap_nhat.INSTALL),
      }
-@@ -606,6 +608,24 @@
+@@ -606,6 +616,24 @@
          cap_nhat.start_install()
          return {"ok": True}
  
@@ -41,7 +49,7 @@
      if path == "/api/quit":
          threading.Thread(target=lambda: (time.sleep(0.5), os._exit(0)), daemon=True).start()
          return {"ok": True}
-@@ -642,6 +662,18 @@
+@@ -642,6 +670,18 @@
              return self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
          if path in ("/logo.png", "/favicon.png"):
              return self._send(200, resource("web" + path).read_bytes(), "image/png")
